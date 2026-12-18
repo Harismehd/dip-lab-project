@@ -1,0 +1,6 @@
+Configuration,MSE,PSNR_dB,SSIM,Mask_IoU,Dice,Symbol_Precision_%,Symbol_Recall_%,Symbol_F1_%,Expr_Accuracy_%,Matched,Avg_Time_ms
+1. Raw Grayscale + Fixed Global (T=127),1878.31,33.56,0.898,0.711,0.772,94.85,92.14,93.48,72.5,29/40,28.61
+2. Gaussian (3x3) + Otsu Global,6336.22,16.34,0.85,0.52,0.621,96.68,83.21,89.44,67.5,27/40,25.48
+3. Median (3x3) + Adaptive Mean,39.0,32.57,0.996,0.97,0.985,96.5,98.57,97.53,90.0,36/40,26.85
+4. Proposed: Gaussian (3x3) + CLAHE + Adaptive Gaussian + Morph,75.68,29.93,0.992,0.948,0.973,98.58,98.93,98.75,92.5,37/40,29.3
+5. Bilateral (5x5) + CLAHE + Adaptive Gaussian + Morph,30.82,34.21,0.997,0.977,0.988,99.28,98.57,98.92,92.5,37/40,29.49

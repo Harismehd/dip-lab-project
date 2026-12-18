@@ -1,0 +1,41 @@
+id,filename,subset,condition,expression,compact_tokens,expected_value
+1,sample_01_clean.png,Subset A: Clean & Uniform,clean,24 + 18 / 3,24+18/3,30
+2,sample_02_clean.png,Subset A: Clean & Uniform,clean,45 - 19,45-19,26
+3,sample_03_clean.png,Subset A: Clean & Uniform,clean,12 * 6 + 8,12*6+8,80
+4,sample_04_clean.png,Subset A: Clean & Uniform,clean,90 / 5 - 4,90/5-4,14
+5,sample_05_clean.png,Subset A: Clean & Uniform,clean,(14 + 6) * 3,(14+6)*3,60
+6,sample_06_clean.png,Subset A: Clean & Uniform,clean,72 - 8 * 4,72-8*4,40
+7,sample_07_clean.png,Subset A: Clean & Uniform,clean,36 / (9 - 3),36/(9-3),6
+8,sample_08_clean.png,Subset A: Clean & Uniform,clean,50 + 25 - 13,50+25-13,62
+9,sample_09_clean.png,Subset A: Clean & Uniform,clean,8 * 7 + 14,8*7+14,70
+10,sample_10_clean.png,Subset A: Clean & Uniform,clean,100 - 48 / 6,100-48/6,92
+11,sample_11_shadow.png,Subset B: Uneven Illumination,shadow,(15 - 7) * 4,(15-7)*4,32
+12,sample_12_shadow.png,Subset B: Uneven Illumination,shadow,63 / 9 + 21,63/9+21,28
+13,sample_13_shadow.png,Subset B: Uneven Illumination,shadow,34 + 28 - 16,34+28-16,46
+14,sample_14_shadow.png,Subset B: Uneven Illumination,shadow,18 * 3 - 20,18*3-20,34
+15,sample_15_shadow.png,Subset B: Uneven Illumination,shadow,84 / 4 + 19,84/4+19,40
+16,sample_16_shadow.png,Subset B: Uneven Illumination,shadow,(22 + 8) / 5,(22+8)/5,6
+17,sample_17_shadow.png,Subset B: Uneven Illumination,shadow,49 - 21 / 7,49-21/7,46
+18,sample_18_shadow.png,Subset B: Uneven Illumination,shadow,9 * (11 - 5),9*(11-5),54
+19,sample_19_shadow.png,Subset B: Uneven Illumination,shadow,56 / 8 + 33,56/8+33,40
+20,sample_20_shadow.png,Subset B: Uneven Illumination,shadow,75 - 15 * 2,75-15*2,45
+21,sample_21_shadow.png,Subset B: Uneven Illumination,shadow,40 + 32 / 8,40+32/8,44
+22,sample_22_shadow.png,Subset B: Uneven Illumination,shadow,(30 - 12) / 3,(30-12)/3,6
+23,sample_23_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,27 + 13 * 2,27+13*2,53
+24,sample_24_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,64 / 8 + 15,64/8+15,23
+25,sample_25_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,95 - 37,95-37,58
+26,sample_26_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,(16 + 4) * 5,(16+4)*5,100
+27,sample_27_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,42 / 6 + 29,42/6+29,36
+28,sample_28_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,11 * 4 - 18,11*4-18,26
+29,sample_29_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,81 / 9 + 40,81/9+40,49
+30,sample_30_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,53 - (12 + 8),53-(12+8),33
+31,sample_31_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,6 * 8 - 14,6*8-14,34
+32,sample_32_noisy_pencil.png,Subset C: Noisy / Faint Pencil,noisy_pencil,70 / 7 + 26,70/7+26,36
+33,sample_33_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,24 + 6 =,24+6=,30
+34,sample_34_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,(18 - 6) * 2 =,(18-6)*2=,24
+35,sample_35_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,48 / 4 + 7 =,48/4+7=,19
+36,sample_36_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,35 - 12 + 9,35-12+9,32
+37,sample_37_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,15 * 2 - 8 =,15*2-8=,22
+38,sample_38_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,60 / (3 + 2),60/(3+2),12
+39,sample_39_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,29 + 11 * 3,29+11*3,62
+40,sample_40_tight_tilt.png,Subset D: Tight Spacing & Tilt,tight_tilt,96 / 8 - 5 =,96/8-5=,7

@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handwritten Mathematical Expression Recognition — Digital Image Processing Lab (CEN 444)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f1f5f9",
+            "primary-container": "#1e3a5f",
+            "background": "#f8fafc",
+            "outline-variant": "#e2e8f0",
+            "on-background": "#0f172a",
+            "on-primary": "#ffffff",
+            "on-surface": "#0f172a",
+            "on-surface-variant": "#475569",
+            "primary": "#0f2942",
+            "secondary": "#059669"
+          },
+          borderRadius: {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.375rem"
+          },
+          fontFamily: {
+            "body-sm": ["Inter", "sans-serif"],
+            "headline-sm": ["Inter", "sans-serif"],
+            "label-sm": ["Inter", "sans-serif"],
+            "label-md": ["Inter", "sans-serif"],
+            "title-md": ["Inter", "sans-serif"],
+            "mono-sm": ["JetBrains Mono", "monospace"],
+            "mono-md": ["JetBrains Mono", "monospace"],
+            "mono-lg": ["JetBrains Mono", "monospace"]
+          },
+          fontSize: {
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-sm": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "title-md": ["13.5px", { "lineHeight": "19px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "mono-sm": ["11.5px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "mono-lg": ["18px", { "lineHeight": "25px", "fontWeight": "600" }]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    input[type="range"] { accent-color: #1e3a5f; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .stage-img-box {
+      background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+      background-size: 14px 14px;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-sm text-body-sm antialiased h-screen flex flex-col overflow-hidden">
+
+  <!-- TOP INSTITUTIONAL WORKBENCH HEADER -->
+  <header class="bg-surface-container-lowest border-b border-outline-variant shrink-0 z-20">
+    <div class="flex flex-wrap justify-between items-center w-full px-5 py-2.5 gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-mono-md font-semibold shrink-0">
+          ∑
+        </div>
+        <div class="flex flex-col min-w-0">
+          <h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight truncate">
+            Handwritten Mathematical Expression Recognition
+          </h1>
+          <p class="font-label-md text-label-md text-on-surface-variant truncate">
+            CEN 444 Digital Image Processing Lab • Bahria University (H-11) • Haris Mehmood (01-134232-246)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5">
+          <label class="font-label-sm text-label-sm text-on-surface-variant hidden 2xl:inline" for="dataset-sample">INPUT PRESET</label>
+          <select id="dataset-sample" class="h-8 pl-2.5 pr-8 bg-surface-container-lowest border border-outline-variant rounded-lg font-mono-sm text-mono-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container max-w-[330px]">
+            <option value="sample:11">Loading presets &amp; 40 samples...</option>
+          </select>
+        </div>
+
+        <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
+        <button id="upload-btn" type="button" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">upload_file</span>
+          <span>Upload</span>
+        </button>
+
+        <button id="webcam-btn" type="button" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">photo_camera</span>
+          <span>Webcam</span>
+        </button>
+
+        <button id="live-draw-btn" type="button" aria-pressed="false" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">draw</span>
+          <span>Draw Pad</span>
+        </button>
+
+        <button id="reset-defaults-btn" type="button" class="h-8 px-2.5 bg-transparent border border-transparent hover:border-outline-variant rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors inline-flex items-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">restart_alt</span>
+          <span>Reset</span>
+        </button>
+
+        <button id="export-btn" type="button" class="h-8 px-3.5 bg-primary-container text-on-primary rounded-lg font-label-md text-label-md hover:bg-primary transition-colors inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">download</span>
+          <span>Export Figure</span>
+        </button>
+
+        <a id="fullscreen-link" href="#" target="_blank" rel="noopener" class="hidden h-8 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1" title="Open standalone fullscreen view">
+          <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKBENCH BODY -->
+  <div class="flex flex-1 min-h-0 overflow-hidden">
+
+    <!-- 310px LEFT PARAMETER CONTROL SIDEBAR -->
+    <aside class="bg-surface-container-lowest border-r border-outline-variant w-[310px] shrink-0 h-full overflow-y-auto p-3.5 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between pb-2 border-b border-outline-variant">
+        <div>
+          <h2 class="font-title-md text-title-md text-on-surface">DIP Pipeline Controls</h2>
+          <p class="font-label-sm text-label-sm text-on-surface-variant">Real-time stage calibration</p>
+        </div>
+        <span id="status-spinner" class="px-2 py-0.5 bg-surface-container-low border border-outline-variant rounded font-mono-sm text-mono-sm text-on-surface-variant">READY</span>
+      </div>
+
+      <!-- 01. DOCUMENT & WORKSHEET DIP -->
+      <section class="flex flex-col gap-2 pb-3 border-b border-outline-variant">
+        <div class="flex items-center gap-1.5 text-primary-container">
+          <span class="material-symbols-outlined text-[16px]">article</span>
+          <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase">01. Document &amp; Topology DIP</h3>
+        </div>
+
+        <label class="flex items-center justify-between gap-2 cursor-pointer select-none py-0.5">
+          <span class="font-label-md text-on-surface">Multi-Line Worksheet Slicing</span>
+          <input id="chk-multiline" type="checkbox" checked class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" />
+        </label>
+
+        <label class="flex items-center justify-between gap-2 cursor-pointer select-none py-0.5">
+          <span class="font-label-md text-on-surface">Split Touching Digits (Valley Cut)</span>
+          <input id="chk-split-touching" type="checkbox" checked class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" />
+        </label>
+
+        <label class="flex items-center justify-between gap-2 cursor-pointer select-none py-0.5">
+          <span class="font-label-md text-on-surface">Remove Ruled Register Lines</span>
+          <input id="chk-ruled-lines" type="checkbox" class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" />
+        </label>
+
+        <label class="flex items-center justify-between gap-2 cursor-pointer select-none py-0.5">
+          <span class="font-label-md text-on-surface">Auto-Deskew Tilted Baseline</span>
+          <input id="chk-deskew" type="checkbox" class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" />
+        </label>
+      </section>
+
+      <!-- 02. COLOR & SPATIAL FILTERING -->
+      <section class="flex flex-col gap-2.5 pb-3 border-b border-outline-variant">
+        <div class="flex items-center gap-1.5 text-primary-container">
+          <span class="material-symbols-outlined text-[16px]">tune</span>
+          <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase">02. Color &amp; Spatial Filtering</h3>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="font-label-md text-on-surface" for="color-space">Color Space Channel</label>
+          <select id="color-space" class="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container">
+            <option value="grayscale" selected>Grayscale (ITU-R Luminance)</option>
+            <option value="lab_l">CIE LAB (Perceptual L*)</option>
+            <option value="hsv_v">HSV (Illumination Value V)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="font-label-md text-on-surface" for="spatial-filter">Spatial Noise Filter</label>
+          <select id="spatial-filter" class="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container">
+            <option value="gaussian" selected>Gaussian Smoothing</option>
+            <option value="median">Median Rank-Order Filter</option>
+            <option value="bilateral">Bilateral Edge-Preserving</option>
+            <option value="none">None (Raw Unfiltered)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label class="font-label-md text-on-surface" for="spatial-kernel">Filter Kernel Size</label>
+            <span id="spatial-kernel-val" class="font-mono-sm text-primary-container tabular-nums">3×3</span>
+          </div>
+          <input id="spatial-kernel" type="range" min="3" max="9" step="2" value="3" class="w-full h-1.5 bg-surface-container-low rounded-lg cursor-pointer" />
+        </div>
+      </section>
+
+      <!-- 03. CONTRAST & BINARIZATION -->
+      <section class="flex flex-col gap-2.5 pb-3 border-b border-outline-variant">
+        <div class="flex items-center gap-1.5 text-primary-container">
+          <span class="material-symbols-outlined text-[16px]">contrast</span>
+          <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase">03. Contrast &amp; Binarization</h3>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="font-label-md text-on-surface" for="contrast-method">Contrast Enhancement</label>
+          <select id="contrast-method" class="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container">
+            <option value="clahe" selected>CLAHE (Local Adaptive)</option>
+            <option value="hist_eq">Global Histogram Equalization</option>
+            <option value="none">None</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label class="font-label-md text-on-surface" for="clahe-clip">CLAHE Clip Limit</label>
+            <span id="clahe-clip-val" class="font-mono-sm text-primary-container tabular-nums">1.6</span>
+          </div>
+          <input id="clahe-clip" type="range" min="0.6" max="5.0" step="0.2" value="1.6" class="w-full h-1.5 bg-surface-container-low rounded-lg cursor-pointer" />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="font-label-md text-on-surface" for="threshold-method">Thresholding Method</label>
+          <select id="threshold-method" class="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container">
+            <option value="adaptive_gaussian" selected>Adaptive Gaussian</option>
+            <option value="adaptive_mean">Adaptive Mean</option>
+            <option value="otsu">Otsu Automatic Global</option>
+            <option value="global">Fixed Global Binary</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label class="font-label-md text-on-surface" for="adaptive-block">Adaptive Block Size (b)</label>
+            <span id="adaptive-block-val" class="font-mono-sm text-primary-container tabular-nums">25</span>
+          </div>
+          <input id="adaptive-block" type="range" min="7" max="39" step="2" value="25" class="w-full h-1.5 bg-surface-container-low rounded-lg cursor-pointer" />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label class="font-label-md text-on-surface" for="adaptive-offset">Adaptive Offset (C)</label>
+            <span id="adaptive-offset-val" class="font-mono-sm text-primary-container tabular-nums">14</span>
+          </div>
+          <input id="adaptive-offset" type="range" min="1" max="24" step="1" value="14" class="w-full h-1.5 bg-surface-container-low rounded-lg cursor-pointer" />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label class="font-label-md text-on-surface" for="global-threshold">Global Threshold (T)</label>
+            <span id="global-threshold-val" class="font-mono-sm text-primary-container tabular-nums">127</span>
+          </div>
+          <input id="global-threshold" type="range" min="30" max="230" step="1" value="127" class="w-full h-1.5 bg-surface-container-low rounded-lg cursor-pointer" />
+        </div>
+      </section>
+
+      <!-- 04. MORPHOLOGY & EDGE MAP -->
+      <section class="flex flex-col gap-2.5 pb-2">
+        <div class="flex items-center gap-1.5 text-primary-container">
+          <span class="material-symbols-outlined text-[16px]">polyline</span>
+          <h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase">04. Morphology &amp; Edge Map</h3>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="font-label-md text-on-surface" for="morph-op">Morphology Operation</label>
+          <select id="morph-op" class="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container">
+            <option value="open_close" selected>Opening + Closing (Denoise &amp; Bridge)</option>
+            <option value="opening">Opening Only (Erode → Dilate)</option>
+            <option value="closing">Closing Only (Dilate → Erode)</option>
+            <option value="erosion">Erosion (Thin Strokes)</option>
+            <option value="dilation">Dilation (Thicken Strokes)</option>
+            <option value="none">None</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <span class="font-label-md text-on-surface">Structuring Element Shape</span>
+          <div class="grid grid-cols-3 gap-1 p-0.5 bg-surface-container-low border border-outline-variant rounded-lg">
+            <button type="button" data-shape="rect" class="struct-btn h-7 rounded font-label-md bg-primary-container text-on-primary transition-colors">Rect</button>
+            <button type="button" data-shape="cross" class="struct-btn h-7 rounded font-label-md text-on-surface-variant hover:text-on-surface transition-colors">Cross</button>
+            <button type="button" data-shape="ellipse" class="struct-btn h-7 rounded font-label-md text-on-surface-variant hover:text-on-surface transition-colors">Ellipse</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label class="font-label-md text-on-surface" for="morph-kernel">Structuring Kernel Size</label>
+            <span id="morph-kernel-val" class="font-mono-sm text-primary-container tabular-nums">3×3</span>
+          </div>
+          <input id="morph-kernel" type="range" min="1" max="7" step="1" value="3" class="w-full h-1.5 bg-surface-container-low rounded-lg cursor-pointer" />
+        </div>
+
+        <label class="flex items-center gap-2 pt-1 cursor-pointer select-none">
+          <input id="overlay-edge" type="checkbox" class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container" />
+          <span class="font-label-md text-on-surface">Inspect Edge Map in Stage (d)</span>
+        </label>
+
+        <div class="flex flex-col gap-1">
+          <label class="font-label-md text-on-surface" for="edge-detector">Edge Gradient Operator</label>
+          <select id="edge-detector" class="h-8 px-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container">
+            <option value="canny" selected>Canny Hysteresis</option>
+            <option value="sobel">Sobel Magnitude (XY)</option>
+            <option value="laplacian">Laplacian 2nd Derivative</option>
+          </select>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT MAIN WORKSPACE -->
+    <main class="flex-1 h-full overflow-y-auto bg-background p-5 flex flex-col gap-4">
+
+      <!-- COLLAPSIBLE WEBCAM CAPTURE DRAWER -->
+      <section id="webcam-drawer" class="hidden bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-2">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-primary-container">photo_camera</span>
+            <div>
+              <h3 class="font-title-md text-on-surface">Live Laptop / Camera Capture</h3>
+              <p class="font-label-md text-on-surface-variant">Hold a handwritten page (single-line, multi-line, or ruled notebook) up to your camera</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="snap-webcam-btn" type="button" class="h-8 px-3.5 bg-primary-container text-on-primary rounded-lg font-label-md hover:bg-primary inline-flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">camera</span>
+              <span>Snap Frame &amp; Run DIP</span>
+            </button>
+            <button id="close-webcam-btn" type="button" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md">Close Camera</button>
+          </div>
+        </div>
+        <div class="flex justify-center bg-slate-900 rounded-lg p-2">
+          <video id="webcam-video" autoplay playsinline class="max-h-56 rounded"></video>
+        </div>
+      </section>
+
+      <!-- COLLAPSIBLE MULTI-LINE HANDWRITING DRAW PAD -->
+      <section id="draw-pad-drawer" class="hidden bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-primary-container">ink_pen</span>
+            <div>
+              <h3 class="font-title-md text-on-surface">Multi-Line Handwritten Worksheet Canvas</h3>
+              <p class="font-label-md text-on-surface-variant">Supports 1 to 3 stacked rows, digits (0–9, looped 2), and operators (+  -  *  ×  /  ÷  (  )  =)</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <label class="flex items-center gap-1.5 font-label-md text-on-surface-variant">
+              <span>Stroke:</span>
+              <input id="pen-size" type="range" min="3" max="9" value="5" class="w-20 h-1.5" />
+            </label>
+            <button id="clear-canvas-btn" type="button" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-on-surface hover:bg-surface-container-low">
+              Clear Pad
+            </button>
+            <button id="run-canvas-btn" type="button" class="h-8 px-3.5 bg-primary-container text-on-primary rounded-lg font-label-md hover:bg-primary inline-flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px]">play_arrow</span>
+              <span>Recognize Worksheet</span>
+            </button>
+          </div>
+        </div>
+        <div class="w-full flex justify-center bg-surface-container-low/60 border border-dashed border-outline-variant rounded-lg p-2">
+          <canvas id="draw-canvas" width="800" height="240" class="bg-[#F6F6F3] border border-outline-variant rounded cursor-crosshair touch-none max-w-full"></canvas>
+        </div>
+      </section>
+
+      <!-- EVALUATION & TELEMETRY SUMMARY CARD -->
+      <section class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-6">
+            <div class="flex flex-col gap-0.5">
+              <div class="flex items-center gap-2">
+                <span class="font-label-sm text-on-surface-variant uppercase">Recognized Expression</span>
+                <span id="source-tag" class="px-1.5 py-0.2 bg-surface-container-low border border-outline-variant rounded font-mono-sm text-[10.5px] text-on-surface-variant">Sample #11</span>
+              </div>
+              <span id="out-expression" class="font-mono-lg text-mono-lg text-on-surface tabular-nums tracking-tight">—</span>
+            </div>
+
+            <div class="h-9 w-px bg-outline-variant hidden sm:block"></div>
+
+            <div class="flex flex-col gap-1">
+              <span class="font-label-sm text-on-surface-variant uppercase">Compiler Check</span>
+              <span id="out-compiler-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#ECFDF5] border border-[#059669]/25 font-label-md text-[#059669]">
+                <span id="out-compiler-dot" class="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>
+                <span id="out-compiler-text">Initializing...</span>
+              </span>
+            </div>
+
+            <div class="h-9 w-px bg-outline-variant hidden sm:block"></div>
+
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label-sm text-on-surface-variant uppercase">Evaluated Result</span>
+              <div class="flex items-baseline gap-2">
+                <span id="out-result" class="font-mono-lg text-[20px] text-primary-container font-semibold tabular-nums">—</span>
+                <span id="out-gt-hint" class="font-mono-sm text-on-surface-variant"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TELEMETRY PILLS -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="pill-deskew" class="hidden px-2.5 py-1 bg-[#EFF6FF] border border-[#1E3A5F]/25 rounded-lg font-mono-sm text-primary-container tabular-nums">Deskew 0.0°</span>
+            <span id="pill-lines-rm" class="hidden px-2.5 py-1 bg-[#EFF6FF] border border-[#1E3A5F]/25 rounded-lg font-mono-sm text-primary-container tabular-nums">Ruled Lines Removed</span>
+            <span id="pill-psnr" class="px-2.5 py-1 bg-surface-container-low border border-outline-variant rounded-lg font-mono-sm text-on-surface tabular-nums">PSNR —</span>
+            <span id="pill-ssim" class="px-2.5 py-1 bg-surface-container-low border border-outline-variant rounded-lg font-mono-sm text-on-surface tabular-nums">SSIM —</span>
+            <span id="pill-mse" class="px-2.5 py-1 bg-surface-container-low border border-outline-variant rounded-lg font-mono-sm text-on-surface tabular-nums">MSE —</span>
+            <span id="pill-iou" class="hidden px-2.5 py-1 bg-surface-container-low border border-outline-variant rounded-lg font-mono-sm text-on-surface tabular-nums">IoU —</span>
+            <span id="pill-latency" class="px-2.5 py-1 bg-surface-container-low border border-outline-variant rounded-lg font-mono-sm text-primary-container font-semibold tabular-nums">Latency —</span>
+          </div>
+        </div>
+
+        <!-- MULTI-LINE PER-QUESTION TABLE (AUTO-SHOWN WHEN >= 2 ROWS DETECTED) -->
+        <div id="multiline-table-wrap" class="hidden border-t border-outline-variant pt-2.5">
+          <div id="multiline-cards" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- 3x2 STAGE-BY-STAGE VISUAL INSPECTION GRID -->
+      <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 class="font-label-sm text-on-surface-variant uppercase">(a) Raw Input Image</h3>
+            <span id="sub-a" class="font-mono-sm text-on-surface-variant">—</span>
+          </div>
+          <div class="p-3 flex-1 flex items-center justify-center stage-img-box min-h-[180px]">
+            <img id="img-a" alt="Stage A" class="max-h-44 w-auto max-w-full object-contain rounded border border-outline-variant bg-white cursor-zoom-in" />
+          </div>
+        </article>
+
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 class="font-label-sm text-on-surface-variant uppercase">(b) Filtered &amp; Contrast Enhanced</h3>
+            <span id="sub-b" class="font-mono-sm text-on-surface-variant">—</span>
+          </div>
+          <div class="p-3 flex-1 flex items-center justify-center stage-img-box min-h-[180px]">
+            <img id="img-b" alt="Stage B" class="max-h-44 w-auto max-w-full object-contain rounded border border-outline-variant bg-white cursor-zoom-in" />
+          </div>
+        </article>
+
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 class="font-label-sm text-on-surface-variant uppercase">(c) Thresholded Binary Mask</h3>
+            <span id="sub-c" class="font-mono-sm text-on-surface-variant">—</span>
+          </div>
+          <div class="p-3 flex-1 flex items-center justify-center stage-img-box min-h-[180px]">
+            <img id="img-c" alt="Stage C" class="max-h-44 w-auto max-w-full object-contain rounded border border-outline-variant bg-black cursor-zoom-in" />
+          </div>
+        </article>
+
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 id="hdr-d" class="font-label-sm text-on-surface-variant uppercase">(d) Morphological Cleanup</h3>
+            <span id="sub-d" class="font-mono-sm text-on-surface-variant truncate max-w-[190px]">—</span>
+          </div>
+          <div class="p-3 flex-1 flex items-center justify-center stage-img-box min-h-[180px]">
+            <img id="img-d" alt="Stage D" class="max-h-44 w-auto max-w-full object-contain rounded border border-outline-variant bg-black cursor-zoom-in" />
+          </div>
+        </article>
+
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 class="font-label-sm text-on-surface-variant uppercase">(e) Contour &amp; Row Localization</h3>
+            <span id="sub-e" class="font-mono-sm text-on-surface-variant">—</span>
+          </div>
+          <div class="p-3 flex-1 flex items-center justify-center stage-img-box min-h-[180px]">
+            <img id="img-e" alt="Stage E" class="max-h-44 w-auto max-w-full object-contain rounded border border-outline-variant bg-white cursor-zoom-in" />
+          </div>
+        </article>
+
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 class="font-label-sm text-on-surface-variant uppercase">(f) Normalized 28×28 Patches &amp; Confidence</h3>
+            <span id="sub-f" class="font-mono-sm text-on-surface-variant">0 Tokens</span>
+          </div>
+          <div class="p-3 flex-1 flex items-center justify-center stage-img-box min-h-[180px] overflow-y-auto max-h-52">
+            <div id="patches-grid" class="flex flex-wrap items-center justify-center gap-1.5 w-full"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ANALYTICAL DIP DIAGNOSTICS: GRAY HISTOGRAM (RAW VS CLAHE + OTSU T*) & HORIZONTAL PROJECTION -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 class="font-label-sm text-on-surface-variant uppercase">(g) Gray-Level Intensity Histogram (Raw vs. Enhanced)</h3>
+            <span id="hist-otsu-lbl" class="font-mono-sm text-on-surface-variant">Otsu T* = —</span>
+          </div>
+          <div class="p-3 flex items-center justify-center bg-white">
+            <canvas id="hist-canvas" width="520" height="125" class="w-full h-[125px]"></canvas>
+          </div>
+        </article>
+
+        <article class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2 border-b border-outline-variant flex items-center justify-between">
+            <h3 class="font-label-sm text-on-surface-variant uppercase">(h) Horizontal Row Projection Profile P(y)</h3>
+            <span id="proj-rows-lbl" class="font-mono-sm text-on-surface-variant">1 Detected Row</span>
+          </div>
+          <div class="p-3 flex items-center justify-center bg-white">
+            <canvas id="proj-canvas" width="520" height="125" class="w-full h-[125px]"></canvas>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- PIXEL INSPECTION LIGHTBOX MODAL -->
+  <div id="lightbox-modal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-6">
+    <div class="bg-white border border-outline-variant rounded-xl max-w-4xl w-full p-4 flex flex-col gap-3 shadow-xl">
+      <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+        <span id="lightbox-title" class="font-title-md text-on-surface">Stage Inspection</span>
+        <button id="lightbox-close" type="button" class="px-2.5 py-1 rounded border border-outline-variant font-label-md hover:bg-surface-container-low">Close</button>
+      </div>
+      <div class="flex items-center justify-center bg-slate-50 p-4 rounded border border-outline-variant">
+        <img id="lightbox-img" alt="Zoomed Stage" class="max-h-[70vh] w-auto object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let currentSourceType = "showcase"; // "sample" | "showcase" | "base64"
+      let currentSampleId = 11;
+      let currentShowcaseKey = "showcase_01";
+      let currentBase64 = null;
+      let currentSourceLabel = "";
+      let activeMorphShape = "rect";
+      let showcaseMetaMap = {};
+      let debounceTimer = null;
+      let webcamStream = null;
+
+      const elSample = document.getElementById("dataset-sample");
+      const elSpinner = document.getElementById("status-spinner");
+
+      function collectParams() {
+        return {
+          color_space: document.getElementById("color-space").value,
+          filter_type: document.getElementById("spatial-filter").value,
+          filter_kernel_size: parseInt(document.getElementById("spatial-kernel").value, 10),
+          contrast_method: document.getElementById("contrast-method").value,
+          clahe_clip_limit: parseFloat(document.getElementById("clahe-clip").value),
+          threshold_method: document.getElementById("threshold-method").value,
+          adaptive_block_size: parseInt(document.getElementById("adaptive-block").value, 10),
+          adaptive_c: parseInt(document.getElementById("adaptive-offset").value, 10),
+          global_threshold_val: parseInt(document.getElementById("global-threshold").value, 10),
+          morph_operation: document.getElementById("morph-op").value,
+          morph_kernel_shape: activeMorphShape,
+          morph_kernel_size: parseInt(document.getElementById("morph-kernel").value, 10),
+          show_edges: document.getElementById("overlay-edge").checked,
+          edge_method: document.getElementById("edge-detector").value,
+          multiline_mode: document.getElementById("chk-multiline").checked,
+          split_touching: document.getElementById("chk-split-touching").checked,
+          remove_ruled_lines: document.getElementById("chk-ruled-lines").checked,
+          auto_deskew: document.getElementById("chk-deskew").checked
+        };
+      }
+
+      function scheduleProcess(immediate = false) {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(runPipeline, immediate ? 0 : 70);
+      }
+
+      async function runPipeline() {
+        elSpinner.textContent = "RUNNING...";
+        const payload = {
+          source_type: currentSourceType,
+          sample_id: currentSampleId,
+          showcase_key: currentShowcaseKey,
+          image_base64: currentBase64,
+          source_label: currentSourceLabel,
+          params: collectParams()
+        };
+
+        try {
+          const resp = await fetch("/api/process", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!resp.ok) throw new Error("Pipeline error");
+          const data = await resp.json();
+          renderOutput(data);
+          elSpinner.textContent = `${data.total_time_ms.toFixed(1)} ms`;
+        } catch (err) {
+          console.error(err);
+          elSpinner.textContent = "ERROR";
+        }
+      }
+
+      function drawHistogramChart(raw64, enh64, otsuT) {
+        const c = document.getElementById("hist-canvas");
+        const g = c.getContext("2d");
+        const W = c.width, H = c.height;
+        g.clearRect(0, 0, W, H);
+
+        const padL = 26, padR = 12, padT = 10, padB = 20;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+
+        // Subtle gridlines
+        g.strokeStyle = "#F1F5F9";
+        g.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + (plotH * i) / 4;
+          g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke();
+        }
+
+        // Use log1p scaling so narrow ink peaks and tall paper background peaks are both clearly visible!
+        const rLog = raw64.map((v) => Math.log1p(v));
+        const eLog = enh64.map((v) => Math.log1p(v));
+        const maxVal = Math.max(1, ...rLog, ...eLog);
+
+        // Raw histogram area (muted slate)
+        g.fillStyle = "rgba(148, 163, 184, 0.28)";
+        g.strokeStyle = "#94A3B8";
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(padL, padT + plotH);
+        rLog.forEach((v, i) => {
+          const x = padL + (i / 63) * plotW;
+          const y = padT + plotH - (v / maxVal) * plotH;
+          g.lineTo(x, y);
+        });
+        g.lineTo(padL + plotW, padT + plotH);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        // Enhanced histogram curve (academic navy)
+        g.strokeStyle = "#1E3A5F";
+        g.lineWidth = 2.0;
+        g.beginPath();
+        eLog.forEach((v, i) => {
+          const x = padL + (i / 63) * plotW;
+          const y = padT + plotH - (v / maxVal) * plotH;
+          if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        });
+        g.stroke();
+
+        // Otsu reference cut vertical line T*
+        const tx = padL + (Math.min(255, Math.max(0, otsuT)) / 255) * plotW;
+        g.strokeStyle = "#DC2626";
+        g.setLineDash([4, 3]);
+        g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(tx, padT); g.lineTo(tx, padT + plotH); g.stroke();
+        g.setLineDash([]);
+
+        // Axis labels & legend
+        g.fillStyle = "#64748B";
+        g.font = "10px 'JetBrains Mono'";
+        g.fillText("0 (Ink)", padL, H - 5);
+        g.fillText("128", padL + plotW * 0.48, H - 5);
+        g.fillText("255 (Paper)", W - padR - 66, H - 5);
+        g.fillStyle = "#94A3B8"; g.fillText("■ Raw", padL + 8, padT + 10);
+        g.fillStyle = "#1E3A5F"; g.fillText("■ Enhanced", padL + 52, padT + 10);
+        g.fillStyle = "#DC2626"; g.fillText(`| T*=${otsuT.toFixed(0)}`, padL + 125, padT + 10);
+      }
+
+      function drawProjectionChart(projArr, lineCount) {
+        const c = document.getElementById("proj-canvas");
+        const g = c.getContext("2d");
+        const W = c.width, H = c.height;
+        g.clearRect(0, 0, W, H);
+
+        const padL = 28, padR = 14, padT = 10, padB = 20;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        if (!projArr || projArr.length === 0) return;
+
+        const maxP = Math.max(1, ...projArr);
+        g.fillStyle = "rgba(30, 58, 95, 0.16)";
+        g.strokeStyle = "#1E3A5F";
+        g.lineWidth = 1.8;
+        g.beginPath();
+        g.moveTo(padL, padT + plotH);
+        projArr.forEach((v, idx) => {
+          const x = padL + (idx / Math.max(1, projArr.length - 1)) * plotW;
+          const y = padT + plotH - (v / maxP) * plotH;
+          g.lineTo(x, y);
+        });
+        g.lineTo(padL + plotW, padT + plotH);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = "#64748B";
+        g.font = "10px 'JetBrains Mono'";
+        g.fillText("y=0 (Top)", padL, H - 5);
+        g.fillText(`y=${projArr.length}px (Bottom)`, W - padR - 102, H - 5);
+        g.fillStyle = "#059669";
+        g.fillText(`Peak Row Ink: ${maxP} px  •  Valleys slice ${lineCount} row(s)`, padL + 8, padT + 10);
+      }
+
+      function renderOutput(d) {
+        document.getElementById("source-tag").textContent = d.source_note;
+        document.getElementById("out-expression").textContent = d.recognized_expression;
+        document.getElementById("out-result").textContent = d.evaluated_result;
+        document.getElementById("out-gt-hint").textContent =
+          d.gt_answer ? `(GT: ${d.gt_expression} = ${d.gt_answer})` : "";
+
+        const badge = document.getElementById("out-compiler-badge");
+        const dot = document.getElementById("out-compiler-dot");
+        const txt = document.getElementById("out-compiler-text");
+        txt.textContent = d.status_message;
+
+        if (d.is_valid) {
+          badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#ECFDF5] border border-[#059669]/25 font-label-md text-[#059669]";
+          dot.className = "w-1.5 h-1.5 rounded-full bg-[#059669]";
+        } else {
+          badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FEF2F2] border border-[#DC2626]/25 font-label-md text-[#DC2626]";
+          dot.className = "w-1.5 h-1.5 rounded-full bg-[#DC2626]";
+        }
+
+        // Multi-line per-question cards
+        const mlWrap = document.getElementById("multiline-table-wrap");
+        const mlCards = document.getElementById("multiline-cards");
+        if (d.lines && d.lines.length >= 2) {
+          mlWrap.classList.remove("hidden");
+          mlCards.innerHTML = d.lines.map((ln) => `
+            <div class="px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-low/50 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary font-mono-sm text-[10.5px]">Q${ln.line_number}</span>
+                <span class="font-mono-md text-on-surface truncate">${ln.expression}</span>
+              </div>
+              <span class="font-mono-md font-semibold ${ln.is_valid ? 'text-[#059669]' : 'text-[#DC2626]'} shrink-0">= ${ln.result}</span>
+            </div>
+          `).join("");
+        } else {
+          mlWrap.classList.add("hidden");
+        }
+
+        // Telemetry & Document DIP pills
+        const elDeskew = document.getElementById("pill-deskew");
+        if (Math.abs(d.diagnostics.deskew_angle_deg) > 0.1) {
+          elDeskew.textContent = `Deskewed ${d.diagnostics.deskew_angle_deg > 0 ? '+' : ''}${d.diagnostics.deskew_angle_deg.toFixed(1)}°`;
+          elDeskew.classList.remove("hidden");
+        } else {
+          elDeskew.classList.add("hidden");
+        }
+
+        const elLinesRm = document.getElementById("pill-lines-rm");
+        if (d.diagnostics.ruled_lines_removed_px > 0) {
+          elLinesRm.textContent = `Ruled Lines Removed (${d.diagnostics.ruled_lines_removed_px} px)`;
+          elLinesRm.classList.remove("hidden");
+        } else {
+          elLinesRm.classList.add("hidden");
+        }
+
+        document.getElementById("pill-psnr").textContent = `PSNR ${d.metrics.psnr_db.toFixed(1)} dB`;
+        document.getElementById("pill-ssim").textContent = `SSIM ${d.metrics.ssim.toFixed(3)}`;
+        document.getElementById("pill-mse").textContent = `MSE ${d.metrics.mse.toFixed(1)}`;
+        const elIou = document.getElementById("pill-iou");
+        if (d.metrics.iou !== null && d.metrics.iou !== undefined) {
+          elIou.textContent = `IoU ${d.metrics.iou.toFixed(3)}`;
+          elIou.classList.remove("hidden");
+        } else {
+          elIou.classList.add("hidden");
+        }
+        document.getElementById("pill-latency").textContent = `Latency ${d.total_time_ms.toFixed(1)} ms`;
+
+        // Stages A - E
+        document.getElementById("img-a").src = d.stages.a_raw.image;
+        document.getElementById("sub-a").textContent = d.stages.a_raw.subtitle;
+        document.getElementById("img-b").src = d.stages.b_enhanced.image;
+        document.getElementById("sub-b").textContent = d.stages.b_enhanced.title;
+        document.getElementById("img-c").src = d.stages.c_binary.image;
+        document.getElementById("sub-c").textContent = d.stages.c_binary.subtitle;
+        document.getElementById("hdr-d").textContent = `(d) ${d.stages.d_morph.title}`;
+        document.getElementById("img-d").src = d.stages.d_morph.image;
+        document.getElementById("sub-d").textContent = d.stages.d_morph.subtitle;
+        document.getElementById("img-e").src = d.stages.e_contours.image;
+        document.getElementById("sub-e").textContent = d.stages.e_contours.subtitle;
+
+        // Stage F: 28x28 Patches
+        document.getElementById("sub-f").textContent = `${d.patches.length} Tokens`;
+        const pGrid = document.getElementById("patches-grid");
+        pGrid.innerHTML = "";
+        if (d.patches.length === 0) {
+          pGrid.innerHTML = `<span class="font-label-md text-on-surface-variant">No foreground contours detected</span>`;
+        } else {
+          d.patches.forEach((p) => {
+            const card = document.createElement("div");
+            card.className = "bg-surface-container-lowest border border-outline-variant rounded-lg p-1.5 flex flex-col items-center gap-0.5 min-w-[56px]";
+            const qBadge = d.line_count > 1 ? `<span class="text-[9.5px] font-mono-sm text-on-surface-variant">Q${p.line}</span>` : "";
+            card.innerHTML = `
+              ${qBadge}
+              <img src="${p.image}" alt="${p.symbol}" class="w-10 h-10 rounded border border-slate-700 bg-black object-contain" />
+              <div class="flex items-center gap-1 font-mono-sm tabular-nums">
+                <span class="font-semibold text-primary-container">${p.symbol}</span>
+                <span class="text-[10px] text-on-surface-variant">${p.confidence.toFixed(0)}%</span>
+              </div>
+            `;
+            pGrid.appendChild(card);
+          });
+        }
+
+        // Stage G & H Analytical Diagnostics
+        document.getElementById("hist-otsu-lbl").textContent = `Otsu T* = ${d.diagnostics.otsu_threshold.toFixed(0)}`;
+        document.getElementById("proj-rows-lbl").textContent = `${d.line_count} Detected Row(s)`;
+        drawHistogramChart(d.diagnostics.hist_raw_64, d.diagnostics.hist_enhanced_64, d.diagnostics.otsu_threshold);
+        drawProjectionChart(d.diagnostics.horiz_projection, d.line_count);
+      }
+
+      // Initialize Showcase Presets + 40 Benchmark Samples
+      async function initSamples() {
+        const resp = await fetch("/api/samples");
+        const data = await resp.json();
+        elSample.innerHTML = "";
+
+        const grpShow = document.createElement("optgroup");
+        grpShow.label = "★ Interactive DIP Showcase Scenarios";
+        data.showcases.forEach((sc, idx) => {
+          showcaseMetaMap[sc.key] = sc;
+          const opt = document.createElement("option");
+          opt.value = `showcase:${sc.key}`;
+          opt.textContent = sc.label;
+          if (idx === 0) opt.selected = true;
+          grpShow.appendChild(opt);
+        });
+        elSample.appendChild(grpShow);
+
+        const grpBench = document.createElement("optgroup");
+        grpBench.label = "40-Image Benchmark Dataset";
+        data.samples.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = `sample:${s.id}`;
+          opt.textContent = s.label;
+          grpBench.appendChild(opt);
+        });
+        elSample.appendChild(grpBench);
+
+        applyShowcaseFlags("showcase_01");
+        scheduleProcess(true);
+      }
+
+      function applyShowcaseFlags(key) {
+        const sc = showcaseMetaMap[key];
+        if (!sc || !sc.recommended_flags) return;
+        const f = sc.recommended_flags;
+        document.getElementById("chk-multiline").checked = !!f.multiline_mode;
+        document.getElementById("chk-deskew").checked = !!f.auto_deskew;
+        document.getElementById("chk-ruled-lines").checked = !!f.remove_ruled_lines;
+        document.getElementById("chk-split-touching").checked = !!f.split_touching;
+      }
+
+      elSample.addEventListener("change", () => {
+        const [kind, val] = elSample.value.split(":");
+        if (kind === "showcase") {
+          currentSourceType = "showcase";
+          currentShowcaseKey = val;
+          applyShowcaseFlags(val);
+        } else {
+          currentSourceType = "sample";
+          currentSampleId = parseInt(val, 10);
+          document.getElementById("chk-ruled-lines").checked = false;
+          document.getElementById("chk-deskew").checked = false;
+        }
+        scheduleProcess(true);
+      });
+
+      const bindRange = (inputId, labelId, fmt) => {
+        const inp = document.getElementById(inputId);
+        const lbl = document.getElementById(labelId);
+        inp.addEventListener("input", () => {
+          lbl.textContent = fmt(inp.value);
+          scheduleProcess(false);
+        });
+      };
+      bindRange("spatial-kernel", "spatial-kernel-val", (v) => `${v}×${v}`);
+      bindRange("clahe-clip", "clahe-clip-val", (v) => parseFloat(v).toFixed(1));
+      bindRange("adaptive-block", "adaptive-block-val", (v) => v);
+      bindRange("adaptive-offset", "adaptive-offset-val", (v) => v);
+      bindRange("global-threshold", "global-threshold-val", (v) => v);
+      bindRange("morph-kernel", "morph-kernel-val", (v) => `${v}×${v}`);
+
+      [
+        "color-space", "spatial-filter", "contrast-method", "threshold-method",
+        "morph-op", "overlay-edge", "edge-detector",
+        "chk-multiline", "chk-split-touching", "chk-ruled-lines", "chk-deskew"
+      ].forEach((id) => {
+        document.getElementById(id).addEventListener("change", () => scheduleProcess(true));
+      });
+
+      const structBtns = document.querySelectorAll(".struct-btn");
+      structBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeMorphShape = btn.dataset.shape;
+          structBtns.forEach((b) => {
+            b.classList.remove("bg-primary-container", "text-on-primary");
+            b.classList.add("text-on-surface-variant");
+          });
+          btn.classList.add("bg-primary-container", "text-on-primary");
+          btn.classList.remove("text-on-surface-variant");
+          scheduleProcess(true);
+        });
+      });
+
+      document.getElementById("reset-defaults-btn").addEventListener("click", () => {
+        document.getElementById("color-space").value = "grayscale";
+        document.getElementById("spatial-filter").value = "gaussian";
+        document.getElementById("spatial-kernel").value = 3;
+        document.getElementById("spatial-kernel-val").textContent = "3×3";
+        document.getElementById("contrast-method").value = "clahe";
+        document.getElementById("clahe-clip").value = 1.6;
+        document.getElementById("clahe-clip-val").textContent = "1.6";
+        document.getElementById("threshold-method").value = "adaptive_gaussian";
+        document.getElementById("adaptive-block").value = 25;
+        document.getElementById("adaptive-block-val").textContent = "25";
+        document.getElementById("adaptive-offset").value = 14;
+        document.getElementById("adaptive-offset-val").textContent = "14";
+        document.getElementById("global-threshold").value = 127;
+        document.getElementById("global-threshold-val").textContent = "127";
+        document.getElementById("morph-op").value = "open_close";
+        document.getElementById("morph-kernel").value = 3;
+        document.getElementById("morph-kernel-val").textContent = "3×3";
+        document.getElementById("overlay-edge").checked = false;
+        document.getElementById("edge-detector").value = "canny";
+        document.getElementById("chk-multiline").checked = true;
+        document.getElementById("chk-split-touching").checked = true;
+        document.getElementById("chk-ruled-lines").checked = (currentSourceType === "showcase" && currentShowcaseKey === "showcase_02");
+        document.getElementById("chk-deskew").checked = (currentSourceType === "showcase" && currentShowcaseKey === "showcase_03");
+        structBtns[0].click();
+      });
+
+      // Upload Image
+      const fileInput = document.getElementById("file-upload-input");
+      document.getElementById("upload-btn").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (ev) => {
+        const file = ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          currentSourceType = "base64";
+          currentBase64 = reader.result;
+          currentSourceLabel = `Uploaded: ${file.name}`;
+          scheduleProcess(true);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // Webcam Capture
+      const webcamDrawer = document.getElementById("webcam-drawer");
+      const videoEl = document.getElementById("webcam-video");
+      async function stopWebcam() {
+        if (webcamStream) {
+          webcamStream.getTracks().forEach((t) => t.stop());
+          webcamStream = null;
+        }
+        webcamDrawer.classList.add("hidden");
+      }
+      document.getElementById("webcam-btn").addEventListener("click", async () => {
+        if (!webcamDrawer.classList.contains("hidden")) {
+          stopWebcam();
+          return;
+        }
+        try {
+          webcamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          videoEl.srcObject = webcamStream;
+          webcamDrawer.classList.remove("hidden");
+        } catch (err) {
+          alert("Camera access unavailable or denied in browser: " + err.message);
+        }
+      });
+      document.getElementById("close-webcam-btn").addEventListener("click", stopWebcam);
+      document.getElementById("snap-webcam-btn").addEventListener("click", () => {
+        if (!videoEl.videoWidth) return;
+        const tmp = document.createElement("canvas");
+        tmp.width = videoEl.videoWidth;
+        tmp.height = videoEl.videoHeight;
+        tmp.getContext("2d").drawImage(videoEl, 0, 0);
+        currentSourceType = "base64";
+        currentBase64 = tmp.toDataURL("image/png");
+        currentSourceLabel = "Live Webcam Capture";
+        stopWebcam();
+        scheduleProcess(true);
+      });
+
+      // Export 6-Panel Figure
+      document.getElementById("export-btn").addEventListener("click", async () => {
+        const payload = {
+          source_type: currentSourceType,
+          sample_id: currentSampleId,
+          showcase_key: currentShowcaseKey,
+          image_base64: currentBase64,
+          source_label: currentSourceLabel,
+          params: collectParams()
+        };
+        const resp = await fetch("/api/export", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!resp.ok) return;
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "cen444_dip_6panel_progression.png";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // Live Multi-Line Freehand Drawing Canvas
+      const drawBtn = document.getElementById("live-draw-btn");
+      const drawer = document.getElementById("draw-pad-drawer");
+      const canvas = document.getElementById("draw-canvas");
+      const ctx = canvas.getContext("2d");
+
+      function clearCanvas() {
+        ctx.fillStyle = "#F6F6F3";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      clearCanvas();
+
+      drawBtn.addEventListener("click", () => {
+        const hidden = drawer.classList.toggle("hidden");
+        drawBtn.classList.toggle("bg-primary-container", !hidden);
+        drawBtn.classList.toggle("text-on-primary", !hidden);
+        drawBtn.classList.toggle("bg-surface-container-lowest", hidden);
+        drawBtn.classList.toggle("text-on-surface", hidden);
+      });
+
+      let drawing = false;
+      let lastPt = null;
+      function getCanvasPt(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (e.clientX - rect.left) * (canvas.width / rect.width),
+          y: (e.clientY - rect.top) * (canvas.height / rect.height)
+        };
+      }
+      canvas.addEventListener("pointerdown", (e) => {
+        drawing = true;
+        canvas.setPointerCapture(e.pointerId);
+        lastPt = getCanvasPt(e);
+        // Also support single dot clicks (important for drawing the two dots of '÷'!)
+        const r = parseInt(document.getElementById("pen-size").value, 10) * 0.65;
+        ctx.fillStyle = "#1B1E23";
+        ctx.beginPath();
+        ctx.arc(lastPt.x, lastPt.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!drawing || !lastPt) return;
+        const pt = getCanvasPt(e);
+        ctx.strokeStyle = "#1B1E23";
+        ctx.lineWidth = parseInt(document.getElementById("pen-size").value, 10);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+        lastPt = pt;
+      });
+      canvas.addEventListener("pointerup", () => { drawing = false; lastPt = null; });
+      canvas.addEventListener("pointercancel", () => { drawing = false; lastPt = null; });
+
+      document.getElementById("clear-canvas-btn").addEventListener("click", clearCanvas);
+      document.getElementById("run-canvas-btn").addEventListener("click", () => {
+        currentSourceType = "base64";
+        currentBase64 = canvas.toDataURL("image/png");
+        currentSourceLabel = "Live Freehand Canvas";
+        scheduleProcess(true);
+      });
+
+      // Stage Image Lightbox
+      const modal = document.getElementById("lightbox-modal");
+      const modalImg = document.getElementById("lightbox-img");
+      const modalTitle = document.getElementById("lightbox-title");
+      ["a", "b", "c", "d", "e"].forEach((k) => {
+        const im = document.getElementById(`img-${k}`);
+        im.addEventListener("click", () => {
+          if (!im.src) return;
+          modalImg.src = im.src;
+          modalTitle.textContent = `Stage (${k.toUpperCase()}) — Pixel Inspection`;
+          modal.classList.remove("hidden");
+        });
+      });
+      document.getElementById("lightbox-close").addEventListener("click", () => modal.classList.add("hidden"));
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+
+      // Show 1-click Fullscreen pop-out button if embedded inside an iframe (e.g., HF Spaces)
+      if (window.self !== window.top) {
+        const fsLink = document.getElementById("fullscreen-link");
+        fsLink.href = window.location.href;
+        fsLink.classList.remove("hidden");
+      }
+
+      initSamples();
+    })();
+  </script>
+</body>
+</html>

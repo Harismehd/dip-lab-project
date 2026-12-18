@@ -1,0 +1,5 @@
+Subset,Images,Total_Symbols,Precision_%,Recall_%,F1_%,Expr_Accuracy_%,Correct_Count,Avg_PSNR_dB,Avg_SSIM,Avg_Time_ms
+Subset A: Clean & Uniform,10,68,100.0,100.0,100.0,100.0,10/10,31.03,0.995,26.41
+Subset B: Uneven Illumination,12,90,100.0,100.0,100.0,100.0,12/12,30.93,0.995,30.58
+Subset C: Noisy / Faint Pencil,10,70,94.37,95.71,95.04,70.0,7/10,26.71,0.983,30.95
+Subset D: Tight Spacing & Tilt,8,52,100.0,100.0,100.0,100.0,8/8,31.08,0.995,28.91
