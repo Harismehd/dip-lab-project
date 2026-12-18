@@ -567,6 +567,62 @@
         debounceTimer = setTimeout(runPipeline, immediate ? 0 : 70);
       }
 
+      function getOriginBase() {
+        if (window.location && window.location.origin && window.location.origin !== "null") {
+          return window.location.origin;
+        }
+        try {
+          if (window.parent && window.parent.location && window.parent.location.origin) {
+            return window.parent.location.origin;
+          }
+        } catch (_e) {}
+        return "";
+      }
+
+      async function callGradioApi(apiName, argsArray) {
+        const base = getOriginBase();
+        const r1 = await fetch(`${base}/gradio_api/call/${apiName}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: argsArray })
+        });
+        const { event_id } = await r1.json();
+        const r2 = await fetch(`${base}/gradio_api/call/${apiName}/${event_id}`);
+        const sseText = await r2.text();
+        const lines = sseText.split("\n");
+        for (let i = lines.length - 1; i >= 0; i--) {
+          if (lines[i].startsWith("data: ")) {
+            const parsed = JSON.parse(lines[i].slice(6));
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              return typeof parsed[0] === "string" ? JSON.parse(parsed[0]) : parsed[0];
+            }
+          }
+        }
+        throw new Error("Gradio API stream parse error");
+      }
+
+      async function apiGetSamples() {
+        try {
+          const resp = await fetch("api/samples");
+          const ctype = resp.headers.get("content-type") || "";
+          if (resp.ok && ctype.includes("application/json")) return await resp.json();
+        } catch (_e) {}
+        return await callGradioApi("samples", []);
+      }
+
+      async function apiPostProcess(payload) {
+        try {
+          const resp = await fetch("api/process", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const ctype = resp.headers.get("content-type") || "";
+          if (resp.ok && ctype.includes("application/json")) return await resp.json();
+        } catch (_e) {}
+        return await callGradioApi("process", [JSON.stringify(payload)]);
+      }
+
       async function runPipeline() {
         elSpinner.textContent = "RUNNING...";
         const payload = {
@@ -579,13 +635,7 @@
         };
 
         try {
-          const resp = await fetch("api/process", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          });
-          if (!resp.ok) throw new Error("Pipeline error");
-          const data = await resp.json();
+          const data = await apiPostProcess(payload);
           renderOutput(data);
           elSpinner.textContent = `${data.total_time_ms.toFixed(1)} ms`;
         } catch (err) {
@@ -808,8 +858,7 @@
 
       // Initialize Showcase Presets + 40 Benchmark Samples
       async function initSamples() {
-        const resp = await fetch("api/samples");
-        const data = await resp.json();
+        const data = await apiGetSamples();
         elSample.innerHTML = "";
 
         const grpShow = document.createElement("optgroup");
@@ -980,7 +1029,7 @@
         scheduleProcess(true);
       });
 
-      // Export 6-Panel Figure
+      // Export 6-Panel Figure (supports both direct FastAPI /api/export and base64 canvas composite fallback)
       document.getElementById("export-btn").addEventListener("click", async () => {
         const payload = {
           source_type: currentSourceType,
@@ -990,19 +1039,31 @@
           source_label: currentSourceLabel,
           params: collectParams()
         };
-        const resp = await fetch("api/export", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!resp.ok) return;
-        const blob = await resp.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "cen444_dip_6panel_progression.png";
-        a.click();
-        URL.revokeObjectURL(url);
+        try {
+          const resp = await fetch("api/export", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const ctype = resp.headers.get("content-type") || "";
+          if (resp.ok && ctype.includes("image/png")) {
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "cen444_dip_6panel_progression.png";
+            a.click();
+            URL.revokeObjectURL(url);
+            return;
+          }
+        } catch (_e) {}
+        const expData = await callGradioApi("export_png", [JSON.stringify(payload)]);
+        if (expData && expData.png_base64) {
+          const a = document.createElement("a");
+          a.href = expData.png_base64;
+          a.download = "cen444_dip_6panel_progression.png";
+          a.click();
+        }
       });
 
       // Live Multi-Line Freehand Drawing Canvas
@@ -1088,7 +1149,8 @@
       // Show 1-click Fullscreen pop-out button if embedded inside an iframe (e.g., HF Spaces)
       if (window.self !== window.top) {
         const fsLink = document.getElementById("fullscreen-link");
-        fsLink.href = window.location.href;
+        const base = getOriginBase();
+        fsLink.href = base ? `${base}/` : "#";
         fsLink.classList.remove("hidden");
       }
 

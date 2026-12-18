@@ -336,9 +336,15 @@ if __name__ == "__main__":
     is_hf_space = bool(os.environ.get("SPACE_ID"))
 
     if is_hf_space:
-        # On Hugging Face ZeroGPU (Gradio 6), mount our FastAPI `app` at `/wb` at index 0
-        # of Gradio's router (ahead of Gradio 6's `/{path:path}` SPA catch-all!) and render
-        # `/wb/` full-bleed inside gr.Blocks while keeping ZeroGPU's @spaces.GPU hook bound.
+        # On Hugging Face ZeroGPU (Gradio 6):
+        #   1. Embed static/index.html directly via `srcdoc` so the Stitch Precision Workbench
+        #      renders edge-to-edge immediately without any route interception.
+        #   2. Expose native Gradio 6 JSON endpoints (`samples`, `process`, `export_png`) AND
+        #      inject `/wb` FastAPI mount from a background thread before `demo.launch()` blocks.
+        import html as html_lib
+        import json
+        import threading
+        import time as time_mod
         import gradio as gr  # type: ignore
         import spaces  # type: ignore
         from starlette.routing import Mount
@@ -347,33 +353,79 @@ if __name__ == "__main__":
         def _zerogpu_ping() -> str:
             return "CEN 444 DIP Workbench Ready"
 
+        def _gr_samples() -> str:
+            items = []
+            for _, r in GT_DF.iterrows():
+                items.append({
+                    "id": int(r["id"]),
+                    "filename": str(r["filename"]),
+                    "subset": str(r["subset"]),
+                    "condition": str(r["condition"]),
+                    "expression": str(r["expression"]),
+                    "expected_value": str(r["expected_value"]),
+                    "label": f"#{int(r['id']):02d} [{r['condition']}]  {r['expression']}  (Ans: {r['expected_value']})",
+                })
+            return json.dumps({
+                "showcases": SHOWCASE_PRESETS,
+                "samples": items,
+                "defaults": DIPParamsPayload().model_dump(),
+            })
+
+        def _gr_process(req_json: str) -> str:
+            req = ProcessRequest(**json.loads(req_json))
+            cfg = _to_cfg(req.params)
+            bgr, ref_mask, note, gt_expr, gt_ans = _load_input_source(req)
+            res = get_engine().process_image(bgr, cfg=cfg, clean_reference_mask=ref_mask)
+            return json.dumps(
+                _serialize_result(res, cfg, req.params.show_edges, note, gt_expr=gt_expr, gt_ans=gt_ans)
+            )
+
+        def _gr_export(req_json: str) -> str:
+            req = ProcessRequest(**json.loads(req_json))
+            cfg = _to_cfg(req.params)
+            bgr, ref_mask, note, gt_expr, gt_ans = _load_input_source(req)
+            title_note = f"{note} — GT: {gt_expr} = {gt_ans}" if gt_ans else note
+            res = get_engine().process_image(bgr, cfg=cfg, clean_reference_mask=ref_mask)
+            out_file = os.path.join(RESULTS_DIR, "workbench_exported_6panel.png")
+            save_stage_progression_figure(res, cfg, out_file, title_prefix=title_note)
+            with open(out_file, "rb") as f:
+                b64 = "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
+            return json.dumps({"png_base64": b64})
+
+        with open(os.path.join(STATIC_DIR, "index.html"), "r", encoding="utf-8") as f:
+            raw_html = f.read().replace("<head>", '<head><base href="/wb/">', 1)
+        escaped_srcdoc = html_lib.escape(raw_html, quote=True)
+
         fullbleed_css = """
-        footer { display: none !important; }
-        .gradio-container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; overflow: hidden !important; }
-        html, body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #f8fafc !important; }
+        footer, .built-with { display: none !important; }
+        .gradio-container, .main, .wrap, .contain { max-width: 100vw !important; width: 100vw !important; padding: 0 !important; margin: 0 !important; }
+        #wb-frame-wrap { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 2147483647 !important; background: #f8fafc !important; }
         """
 
         with gr.Blocks(title="CEN 444 DIP Workbench") as demo:
             gr.HTML(
                 f"<style>{fullbleed_css}</style>"
-                '<iframe src="/wb/" allow="camera; clipboard-write" '
-                'style="position:fixed; top:0; left:0; width:100vw; height:100vh; border:none; margin:0; padding:0; z-index:999999; background:#f8fafc;"></iframe>'
+                f'<div id="wb-frame-wrap"><iframe srcdoc="{escaped_srcdoc}" allow="camera; clipboard-write" '
+                'style="width:100%; height:100%; border:none; margin:0; padding:0; display:block; background:#f8fafc;"></iframe></div>'
             )
-            _out = gr.Textbox(visible=False)
-            gr.Button("Ping", visible=False).click(fn=_zerogpu_ping, outputs=_out)
+            with gr.Row(visible=False):
+                _t_in = gr.Textbox()
+                _t_out = gr.Textbox()
+                gr.Button("Ping").click(fn=_zerogpu_ping, outputs=_t_out, api_name="ping")
+                gr.Button("Samples").click(fn=_gr_samples, outputs=_t_out, api_name="samples")
+                gr.Button("Process").click(fn=_gr_process, inputs=_t_in, outputs=_t_out, api_name="process")
+                gr.Button("Export").click(fn=_gr_export, inputs=_t_in, outputs=_t_out, api_name="export_png")
 
-        gradio_fastapi_app, _, _ = demo.launch(
-            server_name="0.0.0.0",
-            server_port=port,
-            prevent_thread_lock=True,
-        )
+        def _bg_mount_routes() -> None:
+            for _ in range(150):
+                srv = getattr(demo, "server_app", None) or getattr(demo, "app", None)
+                if srv is not None and hasattr(srv, "router"):
+                    srv.router.routes.insert(0, Mount("/wb", app=app))
+                    return
+                time_mod.sleep(0.1)
 
-        for target_app in {gradio_fastapi_app, getattr(demo, "app", None), getattr(demo, "server_app", None)}:
-            if target_app is not None and hasattr(target_app, "router"):
-                target_app.router.routes.insert(0, Mount("/wb", app=app))
-                break
-
-        demo.block_thread()
+        threading.Thread(target=_bg_mount_routes, daemon=True).start()
+        demo.launch(server_name="0.0.0.0", server_port=port)
     else:
         import uvicorn
         if os.environ.get("NO_BROWSER") != "1":
