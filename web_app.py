@@ -336,34 +336,42 @@ if __name__ == "__main__":
     is_hf_space = bool(os.environ.get("SPACE_ID"))
 
     if is_hf_space:
-        # On Hugging Face ZeroGPU Gradio Spaces, launch via gr.Blocks() with a bound
-        # @spaces.GPU event so the ZeroGPU supervisor registers & marks the Space RUNNING,
-        # while mounting our Precision Workbench FastAPI routes onto Gradio's FastAPI app.
+        # On Hugging Face ZeroGPU (Gradio 6), keep the ZeroGPU event hidden and render
+        # our full-viewport Stitch Precision Workbench directly via /workbench iframe!
         import gradio as gr  # type: ignore
         import spaces  # type: ignore
-        from starlette.routing import Route
 
         @spaces.GPU
         def _zerogpu_ping() -> str:
             return "CEN 444 DIP Workbench Ready"
 
-        with gr.Blocks(title="CEN 444 DIP Workbench") as demo:
-            _out = gr.Textbox(label="Status")
-            gr.Button("Ping").click(fn=_zerogpu_ping, outputs=_out)
+        fullbleed_css = """
+        footer { display: none !important; }
+        .gradio-container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; overflow: hidden !important; }
+        html, body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #f8fafc !important; }
+        """
 
-        demo.launch(
+        with gr.Blocks(title="CEN 444 DIP Workbench", css=fullbleed_css) as demo:
+            gr.HTML(
+                '<iframe src="/workbench" allow="camera; clipboard-write" '
+                'style="position:fixed; top:0; left:0; width:100vw; height:100vh; border:none; margin:0; padding:0; z-index:999999; background:#f8fafc;"></iframe>'
+            )
+            _out = gr.Textbox(visible=False)
+            gr.Button("Ping", visible=False).click(fn=_zerogpu_ping, outputs=_out)
+
+        _, _, _ = demo.launch(
             server_name="0.0.0.0",
             server_port=port,
             prevent_thread_lock=True,
         )
 
-        srv_app = getattr(demo, "server_app", None) or getattr(demo, "app", None)
-        if srv_app is not None:
-            srv_app.add_api_route("/api/samples", list_samples, methods=["GET"])
-            srv_app.add_api_route("/api/process", process_pipeline, methods=["POST"])
-            srv_app.add_api_route("/api/export", export_report_figure, methods=["POST"])
-            # Prepend our Stitch Precision Workbench HTML at '/' ahead of Gradio's default root
-            srv_app.router.routes.insert(0, Route("/", endpoint=index, methods=["GET"]))
+        # Register FastAPI endpoints on Gradio's underlying FastAPI app (demo.app / demo.server_app)
+        for target_app in {getattr(demo, "app", None), getattr(demo, "server_app", None)}:
+            if target_app is not None:
+                target_app.add_api_route("/workbench", index, methods=["GET"], response_class=HTMLResponse)
+                target_app.add_api_route("/api/samples", list_samples, methods=["GET"])
+                target_app.add_api_route("/api/process", process_pipeline, methods=["POST"])
+                target_app.add_api_route("/api/export", export_report_figure, methods=["POST"])
 
         demo.block_thread()
     else:
