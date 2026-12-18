@@ -4,6 +4,7 @@ emoji: 📐
 colorFrom: blue
 colorTo: gray
 sdk: gradio
+sdk_version: 6.34.0
 app_file: web_app.py
 pinned: false
 license: mit

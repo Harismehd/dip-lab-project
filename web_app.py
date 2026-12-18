@@ -30,6 +30,16 @@ from src.engine import ExpressionRecognitionEngine, PipelineRunResult
 from src.handwriting_synth import generate_dip_showcase_images
 from src.visualizer import save_stage_progression_figure
 
+# Register ZeroGPU hook when running on Hugging Face ZeroGPU Spaces
+try:
+    import spaces  # type: ignore
+
+    @spaces.GPU
+    def _hf_zerogpu_ready() -> str:
+        return "ready"
+except Exception:
+    pass
+
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(ROOT_DIR, "static")
