@@ -579,7 +579,7 @@
         };
 
         try {
-          const resp = await fetch("/api/process", {
+          const resp = await fetch("api/process", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -808,7 +808,7 @@
 
       // Initialize Showcase Presets + 40 Benchmark Samples
       async function initSamples() {
-        const resp = await fetch("/api/samples");
+        const resp = await fetch("api/samples");
         const data = await resp.json();
         elSample.innerHTML = "";
 
@@ -990,7 +990,7 @@
           source_label: currentSourceLabel,
           params: collectParams()
         };
-        const resp = await fetch("/api/export", {
+        const resp = await fetch("api/export", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)

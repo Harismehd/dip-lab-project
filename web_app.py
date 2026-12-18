@@ -336,10 +336,12 @@ if __name__ == "__main__":
     is_hf_space = bool(os.environ.get("SPACE_ID"))
 
     if is_hf_space:
-        # On Hugging Face ZeroGPU (Gradio 6), keep the ZeroGPU event hidden and render
-        # our full-viewport Stitch Precision Workbench directly via /workbench iframe!
+        # On Hugging Face ZeroGPU (Gradio 6), mount our FastAPI `app` at `/wb` at index 0
+        # of Gradio's router (ahead of Gradio 6's `/{path:path}` SPA catch-all!) and render
+        # `/wb/` full-bleed inside gr.Blocks while keeping ZeroGPU's @spaces.GPU hook bound.
         import gradio as gr  # type: ignore
         import spaces  # type: ignore
+        from starlette.routing import Mount
 
         @spaces.GPU
         def _zerogpu_ping() -> str:
@@ -351,27 +353,25 @@ if __name__ == "__main__":
         html, body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #f8fafc !important; }
         """
 
-        with gr.Blocks(title="CEN 444 DIP Workbench", css=fullbleed_css) as demo:
+        with gr.Blocks(title="CEN 444 DIP Workbench") as demo:
             gr.HTML(
-                '<iframe src="/workbench" allow="camera; clipboard-write" '
+                f"<style>{fullbleed_css}</style>"
+                '<iframe src="/wb/" allow="camera; clipboard-write" '
                 'style="position:fixed; top:0; left:0; width:100vw; height:100vh; border:none; margin:0; padding:0; z-index:999999; background:#f8fafc;"></iframe>'
             )
             _out = gr.Textbox(visible=False)
             gr.Button("Ping", visible=False).click(fn=_zerogpu_ping, outputs=_out)
 
-        _, _, _ = demo.launch(
+        gradio_fastapi_app, _, _ = demo.launch(
             server_name="0.0.0.0",
             server_port=port,
             prevent_thread_lock=True,
         )
 
-        # Register FastAPI endpoints on Gradio's underlying FastAPI app (demo.app / demo.server_app)
-        for target_app in {getattr(demo, "app", None), getattr(demo, "server_app", None)}:
-            if target_app is not None:
-                target_app.add_api_route("/workbench", index, methods=["GET"], response_class=HTMLResponse)
-                target_app.add_api_route("/api/samples", list_samples, methods=["GET"])
-                target_app.add_api_route("/api/process", process_pipeline, methods=["POST"])
-                target_app.add_api_route("/api/export", export_report_figure, methods=["POST"])
+        for target_app in {gradio_fastapi_app, getattr(demo, "app", None), getattr(demo, "server_app", None)}:
+            if target_app is not None and hasattr(target_app, "router"):
+                target_app.router.routes.insert(0, Mount("/wb", app=app))
+                break
 
         demo.block_thread()
     else:
