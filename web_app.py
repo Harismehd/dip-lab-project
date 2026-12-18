@@ -332,10 +332,43 @@ def export_report_figure(req: ProcessRequest) -> FileResponse:
 
 
 if __name__ == "__main__":
-    import uvicorn
     port = int(os.environ.get("PORT", os.environ.get("GRADIO_SERVER_PORT", "7860")))
     is_hf_space = bool(os.environ.get("SPACE_ID"))
-    if (not is_hf_space) and os.environ.get("NO_BROWSER") != "1":
-        Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()
-    print(f"\n[Workbench Ready] Listening on http://0.0.0.0:{port}\n")
-    uvicorn.run(app, host="0.0.0.0", port=port)
+
+    if is_hf_space:
+        # On Hugging Face ZeroGPU Gradio Spaces, launch via gr.Blocks() with a bound
+        # @spaces.GPU event so the ZeroGPU supervisor registers & marks the Space RUNNING,
+        # while mounting our Precision Workbench FastAPI routes onto Gradio's FastAPI app.
+        import gradio as gr  # type: ignore
+        import spaces  # type: ignore
+        from starlette.routing import Route
+
+        @spaces.GPU
+        def _zerogpu_ping() -> str:
+            return "CEN 444 DIP Workbench Ready"
+
+        with gr.Blocks(title="CEN 444 DIP Workbench") as demo:
+            _out = gr.Textbox(label="Status")
+            gr.Button("Ping").click(fn=_zerogpu_ping, outputs=_out)
+
+        demo.launch(
+            server_name="0.0.0.0",
+            server_port=port,
+            prevent_thread_lock=True,
+        )
+
+        srv_app = getattr(demo, "server_app", None) or getattr(demo, "app", None)
+        if srv_app is not None:
+            srv_app.add_api_route("/api/samples", list_samples, methods=["GET"])
+            srv_app.add_api_route("/api/process", process_pipeline, methods=["POST"])
+            srv_app.add_api_route("/api/export", export_report_figure, methods=["POST"])
+            # Prepend our Stitch Precision Workbench HTML at '/' ahead of Gradio's default root
+            srv_app.router.routes.insert(0, Route("/", endpoint=index, methods=["GET"]))
+
+        demo.block_thread()
+    else:
+        import uvicorn
+        if os.environ.get("NO_BROWSER") != "1":
+            Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()
+        print(f"\n[Workbench Ready] Listening on http://127.0.0.1:{port}\n")
+        uvicorn.run(app, host="0.0.0.0", port=port)
