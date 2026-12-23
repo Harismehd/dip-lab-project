@@ -1,18 +1,15 @@
 """
-web_app.py — Deployable FastAPI Web Workbench for CEN 444 DIP Lab Project
-Course: CEN 444 (Digital Image Processing Lab) — Bahria University Islamabad (H-11)
-Student: Haris Mehmood (01-134232-246) | BSCS-7A
-
-Supports:
-  - 40 Benchmark Test Samples + 4 Interactive DIP Showcase Scenarios
-    (Multi-Line Worksheet, Ruled Register Paper, 12-deg Skewed Photo, Obelus ÷ & Touching Digits)
-  - Image Upload, Live Multi-Line Freehand Canvas, and Browser Webcam Snapshot
-  - Live Gray-Level Intensity Histograms (Raw vs. CLAHE + Otsu Cut T*) & Horizontal Row Projections
+web_app.py — Deployable FastAPI Web Workbench for Combined DIP + ADBMS Lab Project
+Courses: Digital Image Processing Lab + Advanced Database Management Systems (ADBMS) Lab
+University: Bahria University Islamabad (H-11 Campus) — BSCS 7th Semester (Section A)
+Student: Haris Mehmood (01-134232-246)
 """
 
 import base64
+import json
 import os
 import webbrowser
+from dataclasses import asdict
 from threading import Timer
 from typing import Any, Dict, List, Optional
 
@@ -26,6 +23,7 @@ from pydantic import BaseModel
 
 from config import DEFAULT_CONFIG, PipelineConfig
 from dataset.generate_dataset import generate_benchmark_dataset
+from src.adbms_engine import DistributedADBMSEngine
 from src.engine import ExpressionRecognitionEngine, PipelineRunResult
 from src.handwriting_synth import generate_dip_showcase_images
 from src.visualizer import save_stage_progression_figure
@@ -45,9 +43,11 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(ROOT_DIR, "static")
 RESULTS_DIR = os.path.join(ROOT_DIR, "results")
 SHOWCASE_DIR = os.path.join(ROOT_DIR, "dataset", "showcase")
+DB_DIR = os.path.join(ROOT_DIR, "database")
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
 os.makedirs(SHOWCASE_DIR, exist_ok=True)
+os.makedirs(DB_DIR, exist_ok=True)
 
 csv_path = os.path.join(ROOT_DIR, "dataset", "ground_truth.csv")
 if not os.path.exists(csv_path):
@@ -57,18 +57,97 @@ GT_DF = pd.read_csv(csv_path)
 SHOWCASE_PRESETS = generate_dip_showcase_images(SHOWCASE_DIR)
 SHOWCASE_BY_KEY = {p["key"]: p for p in SHOWCASE_PRESETS}
 ENGINE: Optional[ExpressionRecognitionEngine] = None
+ADBMS = DistributedADBMSEngine(DB_DIR)
+_SEEDED = False
 
 
 def get_engine() -> ExpressionRecognitionEngine:
-    global ENGINE
+    global ENGINE, _SEEDED
     if ENGINE is None:
         ENGINE = ExpressionRecognitionEngine()
+    if not _SEEDED:
+        _SEEDED = True
+        _seed_distributed_cluster_if_empty(ENGINE)
     return ENGINE
 
 
+def _seed_distributed_cluster_if_empty(eng: ExpressionRecognitionEngine) -> None:
+    """Seeds all 3 horizontal shards on initial boot so distributed queries have rich data immediately."""
+    overview = ADBMS.get_cluster_overview()
+    if overview["total_runs_across_cluster"] > 0:
+        return
+
+    # Seed representative samples across Clean (Node 1), Shadow/Noisy (Node 2), and Multi-Line (Node 3)
+    seed_ids = [1, 2, 3, 5, 7, 11, 12, 14, 15, 23, 24, 26, 33, 34]
+    cfg = DEFAULT_CONFIG
+    for sid in seed_ids:
+        row = GT_DF[GT_DF["id"] == sid].iloc[0]
+        bgr = cv2.imread(os.path.join(ROOT_DIR, "dataset", "test_images", row["filename"]))
+        msk = cv2.imread(os.path.join(ROOT_DIR, "dataset", "clean_masks", row["filename"]), cv2.IMREAD_GRAYSCALE)
+        res = eng.process_image(bgr, cfg=cfg, clean_reference_mask=msk)
+        toks = [
+            {
+                "symbol": "÷" if r.is_obelus_divide else s,
+                "line": r.line_index + 1,
+                "confidence": round(c * 100.0, 1),
+                "holes": r.num_holes,
+                "aspect_ratio": round(r.aspect_ratio, 2),
+            }
+            for r, s, c in zip(res.regions, res.predicted_symbols, res.confidences)
+        ]
+        ADBMS.record_pipeline_transaction(
+            source_label=f"Sample #{sid:02d} ({row['condition']})",
+            color_space=cfg.color_space,
+            filter_type=cfg.filter_type,
+            threshold_method=cfg.threshold_method,
+            morph_op=cfg.morph_operation,
+            line_count=max(1, len(res.line_results)),
+            recognized_expr=res.solver.cleaned_expression or res.solver.raw_expression,
+            evaluated_result=res.solver.formatted_value,
+            is_valid=res.solver.is_valid,
+            illum_mean=res.dip.illumination_mean,
+            mse=res.quality_metrics["mse"],
+            psnr_db=res.quality_metrics["psnr_db"],
+            ssim=res.quality_metrics["ssim"],
+            latency_ms=res.total_time_ms,
+            tokens_meta=toks,
+        )
+
+    # Also seed Node 3 (Multi-Line Worksheet shard) with Showcase 1
+    s1_bgr = cv2.imread(os.path.join(SHOWCASE_DIR, SHOWCASE_PRESETS[0]["filename"]))
+    res_ml = eng.process_image(s1_bgr, cfg=cfg)
+    toks_ml = [
+        {
+            "symbol": "÷" if r.is_obelus_divide else s,
+            "line": r.line_index + 1,
+            "confidence": round(c * 100.0, 1),
+            "holes": r.num_holes,
+            "aspect_ratio": round(r.aspect_ratio, 2),
+        }
+        for r, s, c in zip(res_ml.regions, res_ml.predicted_symbols, res_ml.confidences)
+    ]
+    ADBMS.record_pipeline_transaction(
+        source_label="Showcase #01 (Multi-Line Worksheet)",
+        color_space=cfg.color_space,
+        filter_type=cfg.filter_type,
+        threshold_method=cfg.threshold_method,
+        morph_op=cfg.morph_operation,
+        line_count=max(1, len(res_ml.line_results)),
+        recognized_expr=res_ml.solver.cleaned_expression or res_ml.solver.raw_expression,
+        evaluated_result=res_ml.solver.formatted_value,
+        is_valid=res_ml.solver.is_valid,
+        illum_mean=res_ml.dip.illumination_mean,
+        mse=res_ml.quality_metrics["mse"],
+        psnr_db=res_ml.quality_metrics["psnr_db"],
+        ssim=res_ml.quality_metrics["ssim"],
+        latency_ms=res_ml.total_time_ms,
+        tokens_meta=toks_ml,
+    )
+
+
 app = FastAPI(
-    title="CEN 444 DIP Lab — Handwritten Mathematical Expression Recognition",
-    version="2.0.0",
+    title="DIP + ADBMS Lab Workbench — Handwritten Math Recognition & Distributed Storage",
+    version="2.5.0",
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -100,7 +179,12 @@ class ProcessRequest(BaseModel):
     showcase_key: str = "showcase_01"
     image_base64: Optional[str] = None
     source_label: str = ""
+    log_to_adbms: bool = True
     params: DIPParamsPayload = DIPParamsPayload()
+
+
+class DistributedQueryRequest(BaseModel):
+    preset: str = "global_union_all"
 
 
 def _encode_png_b64(img: np.ndarray) -> str:
@@ -178,6 +262,7 @@ def _serialize_result(
     cfg: PipelineConfig,
     show_edges: bool,
     source_note: str,
+    log_to_adbms: bool = True,
     gt_expr: Optional[str] = None,
     gt_ans: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -207,6 +292,31 @@ def _serialize_result(
         for le in res.line_results
     ]
 
+    line_cnt = max(1, len(lines_payload))
+    expr_str = res.solver.cleaned_expression or res.solver.raw_expression or "—"
+    q = res.quality_metrics
+
+    adbms_receipt = None
+    if log_to_adbms:
+        tx = ADBMS.record_pipeline_transaction(
+            source_label=source_note,
+            color_space=cfg.color_space,
+            filter_type=cfg.filter_type,
+            threshold_method=cfg.threshold_method,
+            morph_op=cfg.morph_operation,
+            line_count=line_cnt,
+            recognized_expr=expr_str,
+            evaluated_result=res.solver.formatted_value,
+            is_valid=res.solver.is_valid,
+            illum_mean=res.dip.illumination_mean,
+            mse=q["mse"],
+            psnr_db=q["psnr_db"],
+            ssim=q["ssim"],
+            latency_ms=res.total_time_ms,
+            tokens_meta=patches_payload,
+        )
+        adbms_receipt = asdict(tx)
+
     stage_d_img = res.dip.edge_map if show_edges else res.dip.binary_clean
     extra_tags = []
     if res.dip.ruled_lines_removed_px > 0:
@@ -221,22 +331,22 @@ def _serialize_result(
         else f"{cfg.morph_operation} ({cfg.morph_kernel_shape} {cfg.close_kernel_size}x{cfg.close_kernel_size}){tag_suffix}"
     )
 
-    q = res.quality_metrics
     return {
         "source_note": source_note,
         "gt_expression": gt_expr,
         "gt_answer": gt_ans,
-        "recognized_expression": res.solver.cleaned_expression or res.solver.raw_expression or "—",
+        "recognized_expression": expr_str,
         "raw_tokens": res.predicted_symbols,
         "evaluated_result": res.solver.formatted_value,
         "is_valid": res.solver.is_valid,
         "status_message": res.solver.status_message,
-        "line_count": max(1, len(lines_payload)),
+        "line_count": line_cnt,
         "lines": lines_payload,
         "symbol_count": len(res.regions),
         "illumination_mean": round(res.dip.illumination_mean, 1),
         "threshold_info": res.dip.threshold_info,
         "total_time_ms": round(res.total_time_ms, 2),
+        "adbms_tx": adbms_receipt,
         "diagnostics": {
             "otsu_threshold": round(res.dip.otsu_threshold_val, 1),
             "deskew_angle_deg": res.dip.deskew_angle_deg,
@@ -275,12 +385,20 @@ def _serialize_result(
             },
             "e_contours": {
                 "title": "Contour & Row Localization",
-                "subtitle": f"{len(res.regions)} symbols across {max(1, len(lines_payload))} row(s)",
+                "subtitle": f"{len(res.regions)} symbols across {line_cnt} row(s)",
                 "image": _encode_png_b64(res.segmented_overlay_bgr),
             },
         },
         "patches": patches_payload,
     }
+
+
+def _build_adbms_full_state() -> Dict[str, Any]:
+    get_engine()
+    overview = ADBMS.get_cluster_overview()
+    optimizer = ADBMS.compare_index_vs_fullscan()
+    overview["optimizer_benchmark"] = optimizer
+    return overview
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -292,6 +410,7 @@ def index() -> HTMLResponse:
 
 @app.get("/api/samples")
 def list_samples() -> JSONResponse:
+    get_engine()
     items = []
     for _, r in GT_DF.iterrows():
         items.append({
@@ -316,7 +435,10 @@ def process_pipeline(req: ProcessRequest) -> JSONResponse:
     bgr, ref_mask, note, gt_expr, gt_ans = _load_input_source(req)
     res = get_engine().process_image(bgr, cfg=cfg, clean_reference_mask=ref_mask)
     return JSONResponse(
-        _serialize_result(res, cfg, req.params.show_edges, note, gt_expr=gt_expr, gt_ans=gt_ans)
+        _serialize_result(
+            res, cfg, req.params.show_edges, note,
+            log_to_adbms=req.log_to_adbms, gt_expr=gt_expr, gt_ans=gt_ans
+        )
     )
 
 
@@ -331,18 +453,31 @@ def export_report_figure(req: ProcessRequest) -> FileResponse:
     return FileResponse(out_file, media_type="image/png", filename="dip_6panel_progression.png")
 
 
+@app.get("/api/adbms/overview")
+def adbms_overview() -> JSONResponse:
+    return JSONResponse(_build_adbms_full_state())
+
+
+@app.post("/api/adbms/query")
+def adbms_query(req: DistributedQueryRequest) -> JSONResponse:
+    get_engine()
+    return JSONResponse(ADBMS.execute_distributed_query(req.preset))
+
+
+@app.post("/api/adbms/rollback")
+def adbms_rollback() -> JSONResponse:
+    get_engine()
+    res = ADBMS.simulate_atomic_rollback()
+    res["updated_overview"] = _build_adbms_full_state()
+    return JSONResponse(res)
+
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", os.environ.get("GRADIO_SERVER_PORT", "7860")))
     is_hf_space = bool(os.environ.get("SPACE_ID"))
 
     if is_hf_space:
-        # On Hugging Face ZeroGPU (Gradio 6):
-        #   1. Embed static/index.html directly via `srcdoc` so the Stitch Precision Workbench
-        #      renders edge-to-edge immediately without any route interception.
-        #   2. Expose native Gradio 6 JSON endpoints (`samples`, `process`, `export_png`) AND
-        #      inject `/wb` FastAPI mount from a background thread before `demo.launch()` blocks.
         import html as html_lib
-        import json
         import threading
         import time as time_mod
         import gradio as gr  # type: ignore
@@ -351,12 +486,12 @@ if __name__ == "__main__":
 
         @spaces.GPU
         def _zerogpu_ping() -> str:
-            return "CEN 444 DIP Workbench Ready"
+            return "DIP + ADBMS Workbench Ready"
 
         def _gr_samples() -> str:
-            items = []
-            for _, r in GT_DF.iterrows():
-                items.append({
+            get_engine()
+            items = [
+                {
                     "id": int(r["id"]),
                     "filename": str(r["filename"]),
                     "subset": str(r["subset"]),
@@ -364,7 +499,9 @@ if __name__ == "__main__":
                     "expression": str(r["expression"]),
                     "expected_value": str(r["expected_value"]),
                     "label": f"#{int(r['id']):02d} [{r['condition']}]  {r['expression']}  (Ans: {r['expected_value']})",
-                })
+                }
+                for _, r in GT_DF.iterrows()
+            ]
             return json.dumps({
                 "showcases": SHOWCASE_PRESETS,
                 "samples": items,
@@ -377,7 +514,10 @@ if __name__ == "__main__":
             bgr, ref_mask, note, gt_expr, gt_ans = _load_input_source(req)
             res = get_engine().process_image(bgr, cfg=cfg, clean_reference_mask=ref_mask)
             return json.dumps(
-                _serialize_result(res, cfg, req.params.show_edges, note, gt_expr=gt_expr, gt_ans=gt_ans)
+                _serialize_result(
+                    res, cfg, req.params.show_edges, note,
+                    log_to_adbms=req.log_to_adbms, gt_expr=gt_expr, gt_ans=gt_ans
+                )
             )
 
         def _gr_export(req_json: str) -> str:
@@ -392,6 +532,19 @@ if __name__ == "__main__":
                 b64 = "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
             return json.dumps({"png_base64": b64})
 
+        def _gr_adbms_overview() -> str:
+            return json.dumps(_build_adbms_full_state())
+
+        def _gr_adbms_query(preset_str: str) -> str:
+            get_engine()
+            return json.dumps(ADBMS.execute_distributed_query(preset_str))
+
+        def _gr_adbms_rollback() -> str:
+            get_engine()
+            res = ADBMS.simulate_atomic_rollback()
+            res["updated_overview"] = _build_adbms_full_state()
+            return json.dumps(res)
+
         with open(os.path.join(STATIC_DIR, "index.html"), "r", encoding="utf-8") as f:
             raw_html = f.read().replace("<head>", '<head><base href="/wb/">', 1)
         escaped_srcdoc = html_lib.escape(raw_html, quote=True)
@@ -402,7 +555,7 @@ if __name__ == "__main__":
         #wb-frame-wrap { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 2147483647 !important; background: #f8fafc !important; }
         """
 
-        with gr.Blocks(title="CEN 444 DIP Workbench") as demo:
+        with gr.Blocks(title="CEN 444 DIP + ADBMS Workbench") as demo:
             gr.HTML(
                 f"<style>{fullbleed_css}</style>"
                 f'<div id="wb-frame-wrap"><iframe srcdoc="{escaped_srcdoc}" allow="camera; clipboard-write" '
@@ -415,6 +568,9 @@ if __name__ == "__main__":
                 gr.Button("Samples").click(fn=_gr_samples, outputs=_t_out, api_name="samples")
                 gr.Button("Process").click(fn=_gr_process, inputs=_t_in, outputs=_t_out, api_name="process")
                 gr.Button("Export").click(fn=_gr_export, inputs=_t_in, outputs=_t_out, api_name="export_png")
+                gr.Button("DbOverview").click(fn=_gr_adbms_overview, outputs=_t_out, api_name="adbms_overview")
+                gr.Button("DbQuery").click(fn=_gr_adbms_query, inputs=_t_in, outputs=_t_out, api_name="adbms_query")
+                gr.Button("DbRollback").click(fn=_gr_adbms_rollback, outputs=_t_out, api_name="adbms_rollback")
 
         def _bg_mount_routes() -> None:
             for _ in range(150):
@@ -430,5 +586,5 @@ if __name__ == "__main__":
         import uvicorn
         if os.environ.get("NO_BROWSER") != "1":
             Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()
-        print(f"\n[Workbench Ready] Listening on http://127.0.0.1:{port}\n")
+        print(f"\n[DIP + ADBMS Workbench Ready] Listening on http://127.0.0.1:{port}\n")
         uvicorn.run(app, host="0.0.0.0", port=port)

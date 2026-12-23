@@ -107,7 +107,20 @@ Outputs `results/ablation_comparison.csv`, `results/subset_breakdown.csv`, `resu
 
 ---
 
-## 4. Quick Reference for Live Code Modification & Viva
+## 5. Advanced Database Management Systems (ADBMS) Architecture
+Implemented in `src/adbms_engine.py` and accessible interactively via the **`ADBMS Cluster`** button in the web workbench:
+
+1. **Distributed DBMS — Horizontal Fragmentation & Global Query Coordinator**:
+   - Physically partitions pipeline telemetry & segmented symbol relations across **3 separate SQLite shard nodes** managed by a **Global Data Dictionary (`global_catalog.db`)**, satisfying **Completeness, Disjointness, and Reconstruction ($R = F_1 \cup F_2 \cup F_3$)**:
+     - **Node 1 (`node1_clean.db`)**: $\sigma_1: (\text{lines} = 1) \land (\text{PSNR} \ge 28.5\text{ dB}) \land (\bar{V} \ge 175)$
+     - **Node 2 (`node2_degraded.db`)**: $\sigma_2: (\text{lines} = 1) \land (\text{PSNR} < 28.5\text{ dB} \lor \bar{V} < 175)$
+     - **Node 3 (`node3_worksheet.db`)**: $\sigma_3: (\text{lines} > 1)$
+   - Supports **Location Transparency**, **Fragment Elimination (Shard Pruning)** (scanning `1/3` shards when predicates isolate a single fragment), and **Parallel Multi-Node `UNION ALL` / Map-Reduce `GROUP BY`** (`ThreadPoolExecutor` across all 3 shards).
+2. **4 KB Storage Block Management, WAL Journaling & B-Tree Query Optimization**:
+   - Configures fixed **4096-byte (4 KB) storage blocks** (`PRAGMA page_size = 4096`) and **Write-Ahead Logging (`WAL`)** for non-blocking concurrent reads/writes, exposing live active/free block counts.
+   - Benchmarks **Unindexed Full Table Scan** vs. **Composite B-Tree Index (`idx_runs_valid_psnr`)** using `EXPLAIN QUERY PLAN`.
+3. **ACID Multi-Table Transactions, SQL `AFTER INSERT` Triggers & Rollback Recovery**:
+   - Commits parent `expression_runs` and child `symbol_tokens` atomically (`BEGIN IMMEDIATE ... COMMIT`), firing a native SQL `AFTER INSERT` trigger (`trg_after_insert_run`) to maintain materialized per-shard KPI rollups, plus an interactive **Fault-Injected Atomic `ROLLBACK` Simulator** proving zero orphan tuples persist on constraint failure.
 - **Change default kernel sizes, thresholding method, structuring element, or color space in code:** open `config.py` (`PipelineConfig` lines 16–67).
 - **Inspect pixel-level filtering, CLAHE, thresholding, and morphology functions:** open `src/dip_pipeline.py` (`convert_color_space`, `apply_spatial_filter`, `apply_contrast_enhancement`, `apply_thresholding`, `apply_morphology`).
 - **Inspect contour bounding-box filtering, `=` merging, and 28×28 aspect-preserving padding:** open `src/segmentation.py` (`segment_symbols`, `normalize_to_patch`).

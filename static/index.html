@@ -83,7 +83,7 @@
             Handwritten Mathematical Expression Recognition
           </h1>
           <p class="font-label-md text-label-md text-on-surface-variant truncate">
-            CEN 444 Digital Image Processing Lab • Bahria University (H-11) • Haris Mehmood (01-134232-246)
+            Digital Image Processing + Advanced Database (ADBMS) Lab • Bahria University (H-11) • Haris Mehmood (01-134232-246)
           </p>
         </div>
       </div>
@@ -110,6 +110,12 @@
         <button id="live-draw-btn" type="button" aria-pressed="false" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1.5">
           <span class="material-symbols-outlined text-[16px]">draw</span>
           <span>Draw Pad</span>
+        </button>
+
+        <button id="adbms-toggle-btn" type="button" aria-pressed="false" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors inline-flex items-center gap-1.5" title="Inspect Distributed Shards, WAL Blocks, Parallel Queries & ACID Rollback">
+          <span class="material-symbols-outlined text-[16px]">database</span>
+          <span>ADBMS Cluster</span>
+          <span id="adbms-count-badge" class="px-1.5 py-0.2 rounded bg-surface-container-low border border-outline-variant font-mono-sm text-[10px] text-primary-container">3 Shards</span>
         </button>
 
         <button id="reset-defaults-btn" type="button" class="h-8 px-2.5 bg-transparent border border-transparent hover:border-outline-variant rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors inline-flex items-center gap-1">
@@ -406,6 +412,7 @@
 
           <!-- TELEMETRY PILLS -->
           <div class="flex flex-wrap items-center gap-1.5">
+            <span id="pill-db-shard" class="hidden px-2.5 py-1 bg-[#F0FDF4] border border-[#059669]/25 rounded-lg font-mono-sm text-[#059669] tabular-nums cursor-pointer" title="Click to inspect Distributed ADBMS Shards">DB: —</span>
             <span id="pill-deskew" class="hidden px-2.5 py-1 bg-[#EFF6FF] border border-[#1E3A5F]/25 rounded-lg font-mono-sm text-primary-container tabular-nums">Deskew 0.0°</span>
             <span id="pill-lines-rm" class="hidden px-2.5 py-1 bg-[#EFF6FF] border border-[#1E3A5F]/25 rounded-lg font-mono-sm text-primary-container tabular-nums">Ruled Lines Removed</span>
             <span id="pill-psnr" class="px-2.5 py-1 bg-surface-container-low border border-outline-variant rounded-lg font-mono-sm text-on-surface tabular-nums">PSNR —</span>
@@ -419,6 +426,86 @@
         <!-- MULTI-LINE PER-QUESTION TABLE (AUTO-SHOWN WHEN >= 2 ROWS DETECTED) -->
         <div id="multiline-table-wrap" class="hidden border-t border-outline-variant pt-2.5">
           <div id="multiline-cards" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- COLLAPSIBLE ADVANCED DATABASE MANAGEMENT SYSTEM (ADBMS) CLUSTER INSPECTOR -->
+      <section id="adbms-panel" class="hidden bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined text-[20px] text-primary-container">hub</span>
+            <div>
+              <h3 class="font-title-md text-on-surface">Distributed ADBMS Cluster — Horizontal Fragmentation, WAL Block Storage &amp; Parallel Query Coordinator</h3>
+              <p class="font-label-md text-on-surface-variant">3 Disjoint Physical SQLite Shard Nodes (R = F₁ ∪ F₂ ∪ F₃) • 4 KB WAL Pages • SQL AFTER INSERT Triggers • Composite B-Tree Optimizer</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="adbms-refresh-btn" type="button" class="h-8 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md hover:bg-surface-container-low inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px]">sync</span>
+              <span>Refresh Telemetry</span>
+            </button>
+            <button id="adbms-rollback-btn" type="button" class="h-8 px-3 bg-[#FEF2F2] border border-[#DC2626]/30 text-[#DC2626] rounded-lg font-label-md hover:bg-[#FEE2E2] inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px]">history</span>
+              <span>Simulate Fault &amp; ACID ROLLBACK</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 PHYSICAL HORIZONTAL FRAGMENT SHARD CARDS -->
+        <div id="adbms-shards-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
+
+        <!-- DISTRIBUTED PARALLEL QUERY CONSOLE & FRAGMENT ELIMINATION -->
+        <div class="border border-outline-variant rounded-lg p-3 bg-surface-container-low/40 flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-label-sm uppercase text-primary-container">Parallel Distributed Query Coordinator</span>
+              <span id="adbms-pruning-badge" class="px-2 py-0.5 rounded bg-white border border-outline-variant font-mono-sm text-[11px] text-on-surface-variant">—</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="adbms-query-preset" class="h-8 pl-2.5 pr-8 bg-white border border-outline-variant rounded-lg font-mono-sm text-on-surface">
+                <option value="global_union_all">Global Reconstruction: UNION ALL Across 3 Shards (Parallel)</option>
+                <option value="pruned_degraded">Fragment Elimination: Degraded Captures Only (Scans 1/3 Shards)</option>
+                <option value="pruned_worksheets">Fragment Elimination: Multi-Line Worksheets Only (Scans 1/3 Shards)</option>
+                <option value="high_psnr_indexed">Predicate Pushdown + B-Tree Index: High-PSNR ≥ 30 dB (2/3 Shards)</option>
+                <option value="olap_symbol_rollup">Distributed Map-Reduce GROUP BY: Symbol Frequency &amp; Confidence</option>
+              </select>
+              <button id="adbms-run-query-btn" type="button" class="h-8 px-3 bg-primary-container text-on-primary rounded-lg font-label-md hover:bg-primary">
+                Run Distributed Query
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between text-[11.5px] font-mono-sm text-on-surface-variant">
+            <span id="adbms-pruning-desc">—</span>
+            <span id="adbms-query-timing" class="text-primary-container font-semibold">—</span>
+          </div>
+
+          <div class="overflow-x-auto bg-white border border-outline-variant rounded max-h-48">
+            <table class="w-full text-left border-collapse font-mono-sm text-[11.5px]">
+              <thead id="adbms-q-thead" class="bg-surface-container-low border-b border-outline-variant text-on-surface-variant sticky top-0"></thead>
+              <tbody id="adbms-q-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- BOTTOM SPLIT: B-TREE QUERY OPTIMIZER (EXPLAIN QUERY PLAN) + GLOBAL WAL TRANSACTION AUDIT LOG -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="border border-outline-variant rounded-lg p-3 bg-white flex flex-col gap-2">
+            <div class="flex items-center justify-between border-b border-outline-variant pb-1.5">
+              <span class="font-label-sm uppercase text-on-surface-variant">B-Tree Index vs. Full Table Scan (EXPLAIN QUERY PLAN)</span>
+              <span id="opt-speedup" class="px-2 py-0.5 rounded bg-[#ECFDF5] border border-[#059669]/25 font-mono-sm text-[#059669]">—</span>
+            </div>
+            <div id="opt-details" class="font-mono-sm text-[11.5px] text-on-surface flex flex-col gap-1.5"></div>
+          </div>
+
+          <div class="border border-outline-variant rounded-lg p-3 bg-white flex flex-col gap-2">
+            <div class="flex items-center justify-between border-b border-outline-variant pb-1.5">
+              <span class="font-label-sm uppercase text-on-surface-variant">Global Distributed Transaction Log (ACID Audit Trail)</span>
+              <span id="tx-summary-pill" class="font-mono-sm text-[11px] text-on-surface-variant">—</span>
+            </div>
+            <div id="rollback-alert" class="hidden px-2.5 py-2 rounded bg-[#FEF2F2] border border-[#DC2626]/30 font-mono-sm text-[11px] text-[#991B1B]"></div>
+            <div id="tx-log-list" class="flex flex-col gap-1 max-h-36 overflow-y-auto font-mono-sm text-[11px]"></div>
+          </div>
         </div>
       </section>
 
@@ -534,6 +621,7 @@
       let activeMorphShape = "rect";
       let showcaseMetaMap = {};
       let debounceTimer = null;
+      let pendingLogToDb = true;
       let webcamStream = null;
 
       const elSample = document.getElementById("dataset-sample");
@@ -562,7 +650,8 @@
         };
       }
 
-      function scheduleProcess(immediate = false) {
+      function scheduleProcess(immediate = false, logDb = true) {
+        if (logDb) pendingLogToDb = true;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = setTimeout(runPipeline, immediate ? 0 : 70);
       }
@@ -625,12 +714,15 @@
 
       async function runPipeline() {
         elSpinner.textContent = "RUNNING...";
+        const shouldLog = pendingLogToDb;
+        pendingLogToDb = false;
         const payload = {
           source_type: currentSourceType,
           sample_id: currentSampleId,
           showcase_key: currentShowcaseKey,
           image_base64: currentBase64,
           source_label: currentSourceLabel,
+          log_to_adbms: shouldLog,
           params: collectParams()
         };
 
@@ -638,6 +730,9 @@
           const data = await apiPostProcess(payload);
           renderOutput(data);
           elSpinner.textContent = `${data.total_time_ms.toFixed(1)} ms`;
+          if (!document.getElementById("adbms-panel").classList.contains("hidden") && shouldLog) {
+            refreshAdbmsPanel(false);
+          }
         } catch (err) {
           console.error(err);
           elSpinner.textContent = "ERROR";
@@ -784,6 +879,16 @@
           mlWrap.classList.add("hidden");
         }
 
+        // Distributed ADBMS Shard Routing Receipt Pill
+        const elDbPill = document.getElementById("pill-db-shard");
+        if (d.adbms_tx) {
+          const shortNode = d.adbms_tx.target_shard.replace("node", "N").replace("_", ":");
+          elDbPill.textContent = `DB → ${shortNode} • Tx#${d.adbms_tx.tx_id}`;
+          elDbPill.title = `${d.adbms_tx.node_name} | ${d.adbms_tx.routing_reason}`;
+          elDbPill.classList.remove("hidden");
+          document.getElementById("adbms-count-badge").textContent = `Tx #${d.adbms_tx.tx_id}`;
+        }
+
         // Telemetry & Document DIP pills
         const elDeskew = document.getElementById("pill-deskew");
         if (Math.abs(d.diagnostics.deskew_angle_deg) > 0.1) {
@@ -917,8 +1022,9 @@
         const lbl = document.getElementById(labelId);
         inp.addEventListener("input", () => {
           lbl.textContent = fmt(inp.value);
-          scheduleProcess(false);
+          scheduleProcess(false, false);
         });
+        inp.addEventListener("change", () => scheduleProcess(true, true));
       };
       bindRange("spatial-kernel", "spatial-kernel-val", (v) => `${v}×${v}`);
       bindRange("clahe-clip", "clahe-clip-val", (v) => parseFloat(v).toFixed(1));
@@ -1128,6 +1234,166 @@
         currentBase64 = canvas.toDataURL("image/png");
         currentSourceLabel = "Live Freehand Canvas";
         scheduleProcess(true);
+      });
+
+      // ================================================================
+      // DISTRIBUTED ADBMS CLUSTER INSPECTOR LOGIC
+      // ================================================================
+      async function apiAdbmsOverview() {
+        try {
+          const r = await fetch("api/adbms/overview");
+          if (r.ok && (r.headers.get("content-type") || "").includes("application/json")) return await r.json();
+        } catch (_e) {}
+        return await callGradioApi("adbms_overview", []);
+      }
+
+      async function apiAdbmsQuery(preset) {
+        try {
+          const r = await fetch("api/adbms/query", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ preset })
+          });
+          if (r.ok && (r.headers.get("content-type") || "").includes("application/json")) return await r.json();
+        } catch (_e) {}
+        return await callGradioApi("adbms_query", [preset]);
+      }
+
+      async function apiAdbmsRollback() {
+        try {
+          const r = await fetch("api/adbms/rollback", { method: "POST" });
+          if (r.ok && (r.headers.get("content-type") || "").includes("application/json")) return await r.json();
+        } catch (_e) {}
+        return await callGradioApi("adbms_rollback", []);
+      }
+
+      function renderAdbmsOverview(ov) {
+        document.getElementById("adbms-count-badge").textContent = `${ov.total_runs_across_cluster} Rows`;
+        const grid = document.getElementById("adbms-shards-grid");
+        grid.innerHTML = ov.shards.map((s) => {
+          const utilPct = Math.min(100, Math.round((s.active_blocks / Math.max(1, s.total_blocks)) * 100));
+          return `
+            <div class="border border-outline-variant rounded-lg p-3 bg-white flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-title-md text-primary-container truncate">${s.node_name}</span>
+                <span class="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-mono-sm text-[10.5px]">${s.journal_mode} • 4KB Blocks</span>
+              </div>
+              <div class="px-2 py-1 rounded bg-surface-container-low/70 border border-outline-variant font-mono-sm text-[11px] text-on-surface">
+                ${s.predicate_math}
+              </div>
+              <p class="font-label-md text-on-surface-variant">${s.description}</p>
+              <div class="grid grid-cols-3 gap-1.5 pt-1 font-mono-sm text-[11px]">
+                <div class="p-1.5 rounded bg-slate-50 border border-slate-200">
+                  <div class="text-[10px] text-on-surface-variant">TUPLES</div>
+                  <div class="font-semibold text-on-surface">${s.run_rows} runs / ${s.token_rows} tok</div>
+                </div>
+                <div class="p-1.5 rounded bg-slate-50 border border-slate-200">
+                  <div class="text-[10px] text-on-surface-variant">4KB BLOCKS</div>
+                  <div class="font-semibold text-on-surface">${s.active_blocks}/${s.total_blocks} (${s.allocated_kb} KB)</div>
+                </div>
+                <div class="p-1.5 rounded bg-slate-50 border border-slate-200">
+                  <div class="text-[10px] text-on-surface-variant">TRIGGER KPI</div>
+                  <div class="font-semibold text-[#059669]">${s.avg_psnr_db.toFixed(1)} dB avg</div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-[10.5px] font-mono-sm text-on-surface-variant pt-0.5">
+                <span>File: ${s.filename} (${utilPct}% page fill)</span>
+                <span>${s.btree_indexes} B-Tree Idx • ${s.triggers_active} Trigger</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        // Optimizer benchmark
+        const opt = ov.optimizer_benchmark;
+        if (opt) {
+          document.getElementById("opt-speedup").textContent = `${opt.speedup_factor} Faster via B-Tree`;
+          document.getElementById("opt-details").innerHTML = `
+            <div class="text-on-surface-variant">Shard Benchmarked: <strong class="text-on-surface">${opt.evaluated_shard}</strong> (${opt.matched_rows} qualifying rows)</div>
+            <div class="p-2 rounded bg-slate-50 border border-slate-200">
+              <div class="text-[#DC2626] font-semibold">Unindexed Full Scan: ${opt.full_scan_avg_us.toFixed(1)} µs</div>
+              <div class="text-[10.5px] text-on-surface-variant">Plan: ${opt.full_scan_plan}</div>
+            </div>
+            <div class="p-2 rounded bg-[#F0FDF4] border border-[#059669]/25">
+              <div class="text-[#059669] font-semibold">Composite B-Tree Seek: ${opt.btree_index_avg_us.toFixed(1)} µs</div>
+              <div class="text-[10.5px] text-on-surface-variant">Plan: ${opt.btree_index_plan}</div>
+            </div>
+          `;
+        }
+
+        // Global Transaction Log
+        document.getElementById("tx-summary-pill").textContent =
+          `${ov.total_transactions} Total Tx • ${ov.rolled_back_transactions} Rolled Back`;
+        document.getElementById("tx-log-list").innerHTML = ov.recent_transactions.map((tx) => {
+          const ok = tx.tx_status === "COMMITTED";
+          return `
+            <div class="px-2 py-1 rounded border ${ok ? 'border-slate-200 bg-slate-50' : 'border-red-200 bg-red-50'} flex items-center justify-between gap-2">
+              <div class="truncate">
+                <span class="font-semibold ${ok ? 'text-[#059669]' : 'text-[#DC2626]'}">[${tx.tx_status}]</span>
+                <span class="text-on-surface"> #${tx.tx_id} ${tx.run_uid} → ${tx.target_shard}</span>
+                <span class="text-on-surface-variant"> (${tx.routing_reason})</span>
+              </div>
+              <span class="text-on-surface-variant shrink-0">${tx.rows_affected} rows • ${tx.tx_time_ms} ms</span>
+            </div>
+          `;
+        }).join("");
+      }
+
+      async function runSelectedDistributedQuery() {
+        const preset = document.getElementById("adbms-query-preset").value;
+        const qRes = await apiAdbmsQuery(preset);
+        document.getElementById("adbms-pruning-badge").textContent =
+          `Shards Hit: ${qRes.shards_queried.length}/3 (${qRes.shards_queried.join(", ")})`;
+        document.getElementById("adbms-pruning-desc").textContent = qRes.pruning_strategy;
+        document.getElementById("adbms-query-timing").textContent =
+          `Parallel Fan-Out: ${qRes.parallel_time_ms.toFixed(2)} ms  |  Sequential: ${qRes.sequential_time_ms.toFixed(2)} ms  |  ${qRes.row_count} rows`;
+
+        const thead = document.getElementById("adbms-q-thead");
+        const tbody = document.getElementById("adbms-q-tbody");
+        if (!qRes.rows || qRes.rows.length === 0) {
+          thead.innerHTML = "";
+          tbody.innerHTML = `<tr><td class="p-3 text-on-surface-variant">No matching tuples in target shard(s).</td></tr>`;
+          return;
+        }
+        const cols = Object.keys(qRes.rows[0]);
+        thead.innerHTML = `<tr>${cols.map((c) => `<th class="px-2.5 py-1.5 uppercase text-[10.5px]">${c}</th>`).join("")}</tr>`;
+        tbody.innerHTML = qRes.rows.map((r) =>
+          `<tr class="hover:bg-slate-50">${cols.map((c) => `<td class="px-2.5 py-1.5 truncate max-w-[210px]">${r[c]}</td>`).join("")}</tr>`
+        ).join("");
+      }
+
+      async function refreshAdbmsPanel(alsoRunQuery = true) {
+        const ov = await apiAdbmsOverview();
+        renderAdbmsOverview(ov);
+        if (alsoRunQuery) await runSelectedDistributedQuery();
+      }
+
+      const adbmsBtn = document.getElementById("adbms-toggle-btn");
+      const adbmsPanel = document.getElementById("adbms-panel");
+      function toggleAdbmsPanel() {
+        const hidden = adbmsPanel.classList.toggle("hidden");
+        adbmsBtn.classList.toggle("bg-primary-container", !hidden);
+        adbmsBtn.classList.toggle("text-on-primary", !hidden);
+        adbmsBtn.classList.toggle("bg-surface-container-lowest", hidden);
+        adbmsBtn.classList.toggle("text-on-surface", hidden);
+        if (!hidden) refreshAdbmsPanel(true);
+      }
+      adbmsBtn.addEventListener("click", toggleAdbmsPanel);
+      document.getElementById("pill-db-shard").addEventListener("click", () => {
+        if (adbmsPanel.classList.contains("hidden")) toggleAdbmsPanel();
+      });
+      document.getElementById("adbms-refresh-btn").addEventListener("click", () => refreshAdbmsPanel(true));
+      document.getElementById("adbms-run-query-btn").addEventListener("click", runSelectedDistributedQuery);
+      document.getElementById("adbms-query-preset").addEventListener("change", runSelectedDistributedQuery);
+
+      document.getElementById("adbms-rollback-btn").addEventListener("click", async () => {
+        const rb = await apiAdbmsRollback();
+        const alertBox = document.getElementById("rollback-alert");
+        alertBox.textContent =
+          `ATOMIC ROLLBACK VERIFIED (${rb.run_uid}): Injected fault [${rb.fault_injected}] mid-transaction on ${rb.target_shard}. ` +
+          `Runs ${rb.runs_before}→${rb.runs_after}, Tokens ${rb.tokens_before}→${rb.tokens_after} (Orphan rows: ${rb.orphan_rows_persisted}).`;
+        alertBox.classList.remove("hidden");
+        if (rb.updated_overview) renderAdbmsOverview(rb.updated_overview);
       });
 
       // Stage Image Lightbox
